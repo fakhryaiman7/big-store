@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { PUBLIC_PRODUCT_SELECT } from "@/lib/public-selects";
 import type { Prisma } from "@prisma/client";
 
 export async function GET(req: Request) {
@@ -64,7 +65,8 @@ export async function GET(req: Request) {
   const products = await prisma.product.findMany({
     where,
     orderBy,
-    include: {
+    select: {
+      ...PUBLIC_PRODUCT_SELECT,
       category: { select: { id: true, slug: true, nameAr: true, nameEn: true } },
       images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }] },
       variants: { orderBy: { sku: "asc" } },

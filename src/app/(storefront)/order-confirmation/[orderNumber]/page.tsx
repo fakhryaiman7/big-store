@@ -6,6 +6,7 @@ import { requireUserRedirect } from "@/lib/auth";
 import { getSiteSettings } from "@/lib/cms";
 import { formatEgp, sanitizeSafeHref } from "@/lib/format";
 import { getLocale } from "@/lib/i18n";
+import { PUBLIC_ORDER_ITEM_SELECT } from "@/lib/public-selects";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +22,7 @@ export default async function OrderConfirmationPage({
     getSiteSettings(),
     prisma.order.findUnique({
       where: { orderNumber },
-      include: { items: true },
+      include: { items: { select: PUBLIC_ORDER_ITEM_SELECT } },
     }),
   ]);
 

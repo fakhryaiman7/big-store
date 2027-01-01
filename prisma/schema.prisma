@@ -122,6 +122,7 @@ model Product {
   fabricCareEn        String?
   priceMinor          Int
   compareAtPriceMinor Int?
+  costPriceMinor      Int      @default(0)
   isFeatured          Boolean  @default(false)
   isOnOffer           Boolean  @default(false)
   isActive            Boolean  @default(true)
@@ -268,6 +269,7 @@ model OrderItem {
   colorNameAr    String
   quantity       Int
   unitPriceMinor Int
+  unitCostMinor  Int     @default(0)
   lineTotalMinor Int
   imageUrl       String?
 

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Plus, Trash2, Star, ArrowRight, Save } from "lucide-react";
 import ImageUploader from "./ImageUploader";
-import { calcDiscountPercent } from "@/lib/format";
+import { calcDiscountPercent, formatEgp } from "@/lib/format";
 
 interface ProductEditorData {
   id?: string;
@@ -19,6 +19,7 @@ interface ProductEditorData {
   fabricCareEn: string;
   priceEgp: string;
   compareAtEgp: string;
+  costPriceEgp?: string;
   isFeatured: boolean;
   isOnOffer: boolean;
   isActive: boolean;
@@ -47,6 +48,7 @@ export default function ProductEditorClient({
   const [fabricCareEn, setFabricCareEn] = useState(initial?.fabricCareEn ?? "");
   const [priceEgp, setPriceEgp] = useState(initial?.priceEgp ?? "");
   const [compareAtEgp, setCompareAtEgp] = useState(initial?.compareAtEgp ?? "");
+  const [costPriceEgp, setCostPriceEgp] = useState(initial?.costPriceEgp ?? "0");
   const [isFeatured, setIsFeatured] = useState(initial?.isFeatured ?? false);
   const [isOnOffer, setIsOnOffer] = useState(initial?.isOnOffer ?? true);
   const [isActive, setIsActive] = useState(initial?.isActive ?? true);
@@ -64,7 +66,12 @@ export default function ProductEditorClient({
 
   const priceMinorPreview = Math.round(Number(priceEgp || 0) * 100);
   const compareMinorPreview = Math.round(Number(compareAtEgp || 0) * 100);
+  const costMinorPreview = Math.max(0, Math.round(Number(costPriceEgp || 0) * 100));
   const discountPct = calcDiscountPercent(priceMinorPreview, compareMinorPreview || null);
+  const unitProfitMinor = priceMinorPreview - costMinorPreview;
+  const unitMarginPct =
+    priceMinorPreview > 0 ? ((unitProfitMinor / priceMinorPreview) * 100).toFixed(1) : "0.0";
+  const isLossOrZero = costMinorPreview > 0 && priceMinorPreview <= costMinorPreview;
 
   function addImage(url: string) {
     if (!url.trim()) return;
@@ -92,6 +99,7 @@ export default function ProductEditorClient({
         fabricCareEn: fabricCareEn || null,
         priceMinor: Math.round(Number(priceEgp) * 100),
         compareAtPriceMinor: compareAtEgp ? Math.round(Number(compareAtEgp) * 100) : null,
+        costPriceMinor: Math.max(0, Math.round(Number(costPriceEgp || 0) * 100)),
         isFeatured,
         isOnOffer,
         isActive,
@@ -233,16 +241,44 @@ export default function ProductEditorClient({
           <input id="prod-slug" value={slug} onChange={(e) => setSlug(e.target.value)} placeholder="يُولّد تلقائياً…" className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
         </div>
 
-        <div>
-          <label htmlFor="prod-price" className="block text-sm font-bold text-slate-800 mb-1">السعر الحالي (ج.م) *</label>
-          <input id="prod-price" type="number" step="0.01" min="1" required value={priceEgp} onChange={(e) => setPriceEgp(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums" />
+        <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label htmlFor="prod-price" className="block text-sm font-bold text-slate-800 mb-1">السعر الحالي (ج.م) *</label>
+            <input id="prod-price" type="number" step="0.01" min="1" required value={priceEgp} onChange={(e) => setPriceEgp(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums" />
+          </div>
+          <div>
+            <label htmlFor="prod-cost" className="block text-sm font-bold text-slate-800 mb-1">سعر الشراء / التكلفة (ج.م)</label>
+            <input id="prod-cost" type="number" step="0.01" min="0" value={costPriceEgp} onChange={(e) => setCostPriceEgp(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums" />
+          </div>
+          <div>
+            <label htmlFor="prod-compare" className="block text-sm font-bold text-slate-800 mb-1">
+              السعر قبل الخصم (ج.م) {discountPct > 0 && <span className="text-rose-600 ms-1">— خصم {discountPct}%</span>}
+            </label>
+            <input id="prod-compare" type="number" step="0.01" min="0" value={compareAtEgp} onChange={(e) => setCompareAtEgp(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums" />
+          </div>
         </div>
-        <div>
-          <label htmlFor="prod-compare" className="block text-sm font-bold text-slate-800 mb-1">
-            السعر قبل الخصم (ج.م) {discountPct > 0 && <span className="text-rose-600 ms-1">— خصم {discountPct}%</span>}
-          </label>
-          <input id="prod-compare" type="number" step="0.01" min="0" value={compareAtEgp} onChange={(e) => setCompareAtEgp(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums" />
-        </div>
+
+        {priceMinorPreview > 0 && (
+          <div className="sm:col-span-2">
+            <div
+              className={`rounded-xl border px-4 py-2.5 text-sm font-bold tabular-nums flex flex-wrap items-center justify-between gap-2 ${
+                isLossOrZero
+                  ? "bg-rose-50 border-rose-200 text-rose-700"
+                  : "bg-emerald-50 border-emerald-200 text-emerald-800"
+              }`}
+            >
+              <span>
+                الربح للقطعة: {unitProfitMinor >= 0 ? "+" : ""}
+                {formatEgp(unitProfitMinor, "ar")} (هامش {unitMarginPct}%)
+              </span>
+              {isLossOrZero && (
+                <span className="text-xs font-extrabold">
+                  تحذير: سعر البيع أقل من أو يساوي سعر التكلفة
+                </span>
+              )}
+            </div>
+          </div>
+        )}
 
         <div className="sm:col-span-2">
           <label htmlFor="prod-desc-ar" className="block text-sm font-bold text-slate-800 mb-1">الوصف الكامل بالعربي</label>

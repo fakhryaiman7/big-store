@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAuthApi } from "@/lib/auth";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { calculateCouponDiscount, calculateProductPackTotal } from "@/lib/pricing";
+import { PUBLIC_ORDER_ITEM_SELECT } from "@/lib/public-selects";
 
 const createOrderSchema = z.object({
   recipientName: z.string().trim().min(2, "الاسم مطلوب").max(100),
@@ -87,6 +88,7 @@ export async function POST(req: Request) {
         colorNameAr: string;
         quantity: number;
         unitPriceMinor: number;
+        unitCostMinor: number;
         lineTotalMinor: number;
         imageUrl: string | null;
       }> = [];
@@ -129,6 +131,7 @@ export async function POST(req: Request) {
           colorNameAr: chosenVariant?.colorNameAr ?? "أساسي",
           quantity: reqItem.quantity,
           unitPriceMinor: prod.priceMinor,
+          unitCostMinor: prod.costPriceMinor,
           lineTotalMinor: regularLineTotal,
           imageUrl: prod.images[0]?.url ?? null,
         });
@@ -236,7 +239,7 @@ export async function POST(req: Request) {
           adminNotes: appliedCouponCode ? `كود خصم: ${appliedCouponCode}` : null,
           items: { create: preparedLines },
         },
-        include: { items: true },
+        include: { items: { select: PUBLIC_ORDER_ITEM_SELECT } },
       });
 
       return created;

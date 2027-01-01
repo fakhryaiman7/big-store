@@ -12,6 +12,7 @@ interface ProductRow {
   titleEn: string;
   priceMinor: number;
   compareAtPriceMinor: number | null;
+  costPriceMinor: number;
   isActive: boolean;
   category: { id: string; nameAr: string };
   images: Array<{ url: string }>;
@@ -149,6 +150,21 @@ export default function ProductsTableClient({
                             -{discount}%
                           </span>
                         )}
+                      </div>
+                      <div className="flex items-center gap-2 mt-1 text-[11px] font-bold">
+                        <span
+                          className={
+                            p.costPriceMinor > 0 && p.priceMinor <= p.costPriceMinor
+                              ? "text-rose-700"
+                              : "text-emerald-700"
+                          }
+                        >
+                          ربح: {p.priceMinor - p.costPriceMinor >= 0 ? "+" : ""}
+                          {formatEgp(p.priceMinor - p.costPriceMinor, "ar")}
+                        </span>
+                        <span className="text-slate-400">
+                          تكلفة: {formatEgp(p.costPriceMinor, "ar")}
+                        </span>
                       </div>
                     </td>
                     <td className="py-3 px-4 tabular-nums">

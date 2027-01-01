@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
+  Wallet,
   ShoppingCart,
   ReceiptText,
   Package,
@@ -21,6 +22,7 @@ import {
 
 const NAV_ITEMS = [
   { href: "/admin", label: "نظرة عامة", icon: LayoutDashboard, exact: true },
+  { href: "/admin/profit", label: "الأرباح والتكاليف", icon: Wallet },
   { href: "/admin/orders", label: "الطلبات والشحنات", icon: ShoppingCart },
   { href: "/admin/settlements", label: "سجلات السداد والفواتير", icon: ReceiptText },
   { href: "/admin/products", label: "المنتجات والمخزون", icon: Package },

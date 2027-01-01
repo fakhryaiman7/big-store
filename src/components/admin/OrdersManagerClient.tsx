@@ -27,6 +27,8 @@ interface OrderRow {
   addressLine: string;
   shippingPayer: ShippingPayer;
   shipmentStatus: ShipmentStatus;
+  subtotalMinor: number;
+  discountMinor: number;
   entryTotalMinor: number;
   collectedTotalMinor: number;
   shippingFeeMinor: number;
@@ -40,6 +42,7 @@ interface OrderRow {
     size: string;
     colorNameAr: string;
     quantity: number;
+    unitCostMinor: number;
     lineTotalMinor: number;
     imageUrl: string | null;
   }>;
@@ -246,11 +249,71 @@ export default function OrdersManagerClient({ initialOrders }: { initialOrders: 
                     <div className="flex-1 min-w-0">
                       <p className="font-bold text-slate-900 truncate">{item.titleAr}</p>
                       <p className="text-xs text-slate-500">{item.quantity}× · {item.size} · {item.colorNameAr}</p>
+                      <p className="text-[11px] text-slate-400 tabular-nums">
+                        تكلفة القطعة: {formatEgp(item.unitCostMinor, "ar")}
+                      </p>
                     </div>
                     <span className="font-bold tabular-nums">{formatEgp(item.lineTotalMinor, "ar")}</span>
                   </div>
                 ))}
               </div>
+
+              {/* Order Net Profit (Admin-Only) */}
+              {(() => {
+                const orderRevenueMinor = Math.max(0, activeOrder.subtotalMinor - activeOrder.discountMinor);
+                const orderCogsMinor = activeOrder.items.reduce(
+                  (acc, it) => acc + it.unitCostMinor * it.quantity,
+                  0
+                );
+                const collectedMinorPreview = Math.round(Number(collectedEgp || 0) * 100);
+                const shippingMinorPreview = Math.round(Number(shippingEgp || 0) * 100);
+                const isUncollectedReturn =
+                  (shipmentStatus === "RETURNED" || shipmentStatus === "RETURNED_TO_SENDER") &&
+                  collectedMinorPreview === 0;
+                const orderNetMinor = isUncollectedReturn
+                  ? -shippingMinorPreview
+                  : orderRevenueMinor - orderCogsMinor;
+                const statusBadge = isUncollectedReturn
+                  ? "خسارة مرتجع"
+                  : activeOrder.shipmentStatus === "DELIVERED"
+                  ? "محقق (تم التسليم)"
+                  : "متوقع عند التسليم";
+                const positive = orderNetMinor >= 0;
+
+                return (
+                  <div
+                    className={`rounded-xl border p-4 space-y-2 text-xs ${
+                      positive
+                        ? "bg-emerald-50/70 border-emerald-200 text-emerald-900"
+                        : "bg-rose-50/70 border-rose-200 text-rose-900"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-extrabold text-sm">صافي ربح الطلب</span>
+                      <span className="px-2 py-0.5 rounded-full bg-white/80 border border-current/20 text-[11px] font-bold">
+                        {statusBadge}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2 pt-1 tabular-nums">
+                      <div>
+                        <p className="text-slate-600">قيمة البيع</p>
+                        <p className="font-bold text-slate-900">{formatEgp(orderRevenueMinor, "ar")}</p>
+                      </div>
+                      <div>
+                        <p className="text-slate-600">تكلفة البضاعة</p>
+                        <p className="font-bold text-slate-900">{formatEgp(orderCogsMinor, "ar")}</p>
+                      </div>
+                      <div>
+                        <p className="text-slate-600">صافي الربح</p>
+                        <p className={`font-extrabold ${positive ? "text-emerald-700" : "text-rose-700"}`}>
+                          {positive ? "+" : ""}
+                          {formatEgp(orderNetMinor, "ar")}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Editable Logistics Fields */}
               <div className="grid grid-cols-2 gap-3">

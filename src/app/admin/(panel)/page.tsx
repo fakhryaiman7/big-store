@@ -8,11 +8,13 @@ import {
   SHIPMENT_STATUS_LABELS_AR,
 } from "@/lib/format";
 import LowStockList, { MiniRevenueChart } from "@/components/admin/OverviewWidgets";
+import ProfitAnalyticsClient from "@/components/admin/ProfitAnalyticsClient";
+import { getProfitReport } from "@/lib/profit";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminOverviewPage() {
-  const [orders, customersCount, lowStockVariants] = await Promise.all([
+  const [orders, customersCount, lowStockVariants, profitReport] = await Promise.all([
     prisma.order.findMany({
       orderBy: { createdAt: "desc" },
       select: {
@@ -40,6 +42,7 @@ export default async function AdminOverviewPage() {
       orderBy: { stock: "asc" },
       take: 10,
     }),
+    getProfitReport({ range: "all" }),
   ]);
 
   const totalSalesMinor = orders
@@ -95,6 +98,9 @@ export default async function AdminOverviewPage() {
           );
         })}
       </div>
+
+      {/* Real Net Profit Analytics (Admin-Only) */}
+      <ProfitAnalyticsClient initialReport={profitReport} showFullPageLink />
 
       {/* Chart + Low Stock */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">

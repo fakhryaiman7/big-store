@@ -16,6 +16,7 @@ const patchSchema = z.object({
   fabricCareEn: z.string().optional().nullable(),
   priceMinor: z.number().int().min(100).optional(),
   compareAtPriceMinor: z.number().int().min(0).optional().nullable(),
+  costPriceMinor: z.number().int().min(0).optional(),
   isFeatured: z.boolean().optional(),
   isOnOffer: z.boolean().optional(),
   isActive: z.boolean().optional(),
@@ -157,6 +158,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
           ...(d.compareAtPriceMinor !== undefined
             ? { compareAtPriceMinor: d.compareAtPriceMinor && d.compareAtPriceMinor > 0 ? d.compareAtPriceMinor : null }
             : {}),
+          ...(d.costPriceMinor !== undefined ? { costPriceMinor: d.costPriceMinor } : {}),
           ...(d.isFeatured !== undefined ? { isFeatured: d.isFeatured } : {}),
           ...(d.isOnOffer !== undefined ? { isOnOffer: d.isOnOffer } : {}),
           ...(d.isActive !== undefined ? { isActive: d.isActive } : {}),

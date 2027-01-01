@@ -411,10 +411,15 @@ async function main() {
     },
   ];
 
-  const productLookup = new Map<string, { id: string; titleAr: string; titleEn: string; imageUrl: string; priceMinor: number }>();
+  const estimateCostMinor = (priceMinor: number) => Math.round((priceMinor * 0.62) / 500) * 500;
+  const productLookup = new Map<
+    string,
+    { id: string; titleAr: string; titleEn: string; imageUrl: string; priceMinor: number; costPriceMinor: number }
+  >();
 
   for (const p of productsSeed) {
     const categoryId = catMap.get(p.categorySlug)!;
+    const costPriceMinor = estimateCostMinor(p.priceMinor);
     const product = await prisma.product.upsert({
       where: { slug: p.slug },
       update: {
@@ -427,6 +432,7 @@ async function main() {
         fabricCareEn: p.fabricCareEn,
         priceMinor: p.priceMinor,
         compareAtPriceMinor: p.compareAtPriceMinor,
+        costPriceMinor,
         isFeatured: p.isFeatured,
         isOnOffer: p.isOnOffer,
         isActive: true,
@@ -443,6 +449,7 @@ async function main() {
         fabricCareEn: p.fabricCareEn,
         priceMinor: p.priceMinor,
         compareAtPriceMinor: p.compareAtPriceMinor,
+        costPriceMinor,
         isFeatured: p.isFeatured,
         isOnOffer: p.isOnOffer,
         isActive: true,
@@ -508,6 +515,7 @@ async function main() {
       titleEn: p.titleEn,
       imageUrl: p.images[0].url,
       priceMinor: p.priceMinor,
+      costPriceMinor,
     });
   }
   console.log("Products seeded:", productLookup.size);
@@ -652,6 +660,7 @@ async function main() {
     });
     const itemCount = await prisma.orderItem.count({ where: { orderId: order.id } });
     if (itemCount === 0) {
+      const unitPrice = Math.max(0, r.entry - r.shipping);
       await prisma.orderItem.create({
         data: {
           orderId: order.id,
@@ -661,8 +670,9 @@ async function main() {
           size: "XL",
           colorNameAr: "رمادي فحمي",
           quantity: 1,
-          unitPriceMinor: Math.max(0, r.entry - r.shipping),
-          lineTotalMinor: Math.max(0, r.entry - r.shipping),
+          unitPriceMinor: unitPrice,
+          unitCostMinor: unitPrice === monaliza.priceMinor ? monaliza.costPriceMinor : estimateCostMinor(unitPrice),
+          lineTotalMinor: unitPrice,
           imageUrl: monaliza.imageUrl,
         },
       });
@@ -732,6 +742,7 @@ async function main() {
     });
     const itemCount = await prisma.orderItem.count({ where: { orderId: order.id } });
     if (itemCount === 0) {
+      const unitPrice = Math.max(0, r.entry - r.shipping);
       await prisma.orderItem.create({
         data: {
           orderId: order.id,
@@ -741,8 +752,9 @@ async function main() {
           size: "L",
           colorNameAr: "رمادي فحمي",
           quantity: 1,
-          unitPriceMinor: Math.max(0, r.entry - r.shipping),
-          lineTotalMinor: Math.max(0, r.entry - r.shipping),
+          unitPriceMinor: unitPrice,
+          unitCostMinor: unitPrice === monaliza.priceMinor ? monaliza.costPriceMinor : estimateCostMinor(unitPrice),
+          lineTotalMinor: unitPrice,
           imageUrl: monaliza.imageUrl,
         },
       });
@@ -787,6 +799,7 @@ async function main() {
     });
     const itemCount = await prisma.orderItem.count({ where: { orderId: order.id } });
     if (itemCount === 0) {
+      const unitPrice = Math.round(u.sub / u.qty);
       await prisma.orderItem.create({
         data: {
           orderId: order.id,
@@ -796,7 +809,8 @@ async function main() {
           size: "XL",
           colorNameAr: "أساسي",
           quantity: u.qty,
-          unitPriceMinor: Math.round(u.sub / u.qty),
+          unitPriceMinor: unitPrice,
+          unitCostMinor: u.product.costPriceMinor,
           lineTotalMinor: u.sub,
           imageUrl: u.product.imageUrl,
         },

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getSiteSettings, type TrustStripItem } from "@/lib/cms";
 import { getLocale, UI_DICT } from "@/lib/i18n";
 import { sanitizeSafeHref } from "@/lib/format";
+import { PUBLIC_PRODUCT_SELECT } from "@/lib/public-selects";
 import CategoriesSection from "@/components/storefront/CategoriesSection";
 import ProductCard from "@/components/storefront/ProductCard";
 
@@ -44,7 +45,8 @@ export default async function HomePage() {
       },
       orderBy: [{ isFeatured: "desc" }, { sortOrder: "asc" }],
       take: 8,
-      include: {
+      select: {
+        ...PUBLIC_PRODUCT_SELECT,
         images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }] },
         variants: { orderBy: { sku: "asc" } },
         packTiers: { where: { isActive: true }, orderBy: { minQuantity: "asc" } },

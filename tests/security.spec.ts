@@ -113,6 +113,7 @@ async function main() {
         "/api/admin/settlements",
         "/api/admin/cms",
         "/api/admin/shipping",
+        "/api/admin/profit",
       ];
       const fails: string[] = [];
       for (const ep of endpoints) {
@@ -151,7 +152,7 @@ async function main() {
         "Access Control (RBAC)",
         fails.length === 0,
         fails.length === 0
-          ? "7 admin APIs return 401/403 and /admin redirects guests/customers to /admin/login"
+          ? "8 admin APIs return 401/403 and /admin redirects guests/customers to /admin/login"
           : fails.join("; ")
       );
     }
@@ -269,9 +270,25 @@ async function main() {
       record(3, "Strict Input Validation", passed, `[0, -1, 1.5, 999999] -> [${statuses.join(", ")}]`);
     }
 
-    // 4. Server-Side Pricing & Status Integrity
+    // 4. Server-Side Pricing, Status Integrity & COGS Privacy
     {
-      const dbOrder = await prisma.order.findUnique({ where: { orderNumber: orderA.orderNumber } });
+      const dbOrder = await prisma.order.findUnique({
+        where: { orderNumber: orderA.orderNumber },
+        include: { items: true },
+      });
+      const publicProductsText = await (await fetch(`${BASE}/api/products`)).text();
+      const accountOrdersText = await (
+        await fetch(`${BASE}/api/account/orders`, { headers: { Cookie: regA.cookie } })
+      ).text();
+      const createOrderText = JSON.stringify(orderBody);
+      const leakedCost =
+        publicProductsText.includes("costPriceMinor") ||
+        accountOrdersText.includes("unitCostMinor") ||
+        createOrderText.includes("unitCostMinor");
+      const snapshotCaptured =
+        dbOrder !== null &&
+        dbOrder.items.length === 1 &&
+        dbOrder.items[0].unitCostMinor === monaliza.costPriceMinor;
       const passed =
         dbOrder !== null &&
         dbOrder.subtotalMinor === 70000 &&
@@ -281,12 +298,14 @@ async function main() {
         dbOrder.collectedTotalMinor === 75000 &&
         dbOrder.shipmentStatus === "PENDING" &&
         dbOrder.paymentMethod === "COD" &&
-        dbOrder.paymentRecordId === null;
+        dbOrder.paymentRecordId === null &&
+        snapshotCaptured &&
+        !leakedCost;
       record(
         4,
-        "Server-Side Pricing & Status Integrity",
+        "Server-Side Pricing, Status Integrity & COGS Privacy",
         passed,
-        `subtotal=${dbOrder?.subtotalMinor}, shipping=${dbOrder?.shippingFeeMinor}, total=${dbOrder?.entryTotalMinor}, status=${dbOrder?.shipmentStatus}, method=${dbOrder?.paymentMethod}, paymentRecordId=${dbOrder?.paymentRecordId}`
+        `subtotal=${dbOrder?.subtotalMinor}, shipping=${dbOrder?.shippingFeeMinor}, total=${dbOrder?.entryTotalMinor}, status=${dbOrder?.shipmentStatus}, snapshotCost=${snapshotCaptured}, costLeaked=${leakedCost}`
       );
     }
 
