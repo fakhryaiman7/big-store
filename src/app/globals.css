@@ -1,0 +1,81 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-canvas: #FFFFFF;
+  --color-surface: #FAF6F4;
+  --color-surface-blush: #FDF4F1;
+  --color-surface-rose: #F7E4DF;
+  --color-hairline: #F0E6E2;
+  --color-ink: #1C1917;
+  --color-ink-muted: #6B6560;
+  --color-accent: #B86B77;
+  --color-accent-dark: #9B5460;
+  --color-crimson: #DC2626;
+  --color-cta: #18181B;
+  --font-cairo: var(--font-cairo), "Cairo", system-ui, sans-serif;
+  --font-jakarta: var(--font-jakarta), "Plus Jakarta Sans", system-ui, sans-serif;
+}
+
+:root {
+  color-scheme: light;
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background-color: #FFFFFF;
+  color: #1C1917;
+  font-feature-settings: "kern" 1;
+}
+
+html[lang="ar"] body,
+html[lang="ar"] .font-editorial {
+  font-family: var(--font-cairo), "Cairo", system-ui, sans-serif;
+}
+
+html[lang="en"] body,
+html[lang="en"] .font-editorial {
+  font-family: var(--font-jakarta), "Plus Jakarta Sans", system-ui, sans-serif;
+}
+
+.hero-gradient {
+  background: linear-gradient(135deg, #FDF4F1 0%, #F7E4DF 100%);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Print Styles for Exact A4 Settlement Invoice */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 8mm;
+  }
+  html, body {
+    background: #FFFFFF !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .print-table thead {
+    display: table-header-group;
+  }
+  .print-table tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

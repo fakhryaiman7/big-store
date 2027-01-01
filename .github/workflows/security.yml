@@ -1,0 +1,160 @@
+name: Security CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  secret-scanning:
+    name: Secret Scanning (Gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify .gitignore excludes .env files and none are tracked
+        run: |
+          for entry in ".env" ".env.local" ".env.*.local"; do
+            if ! grep -Fxq "$entry" .gitignore; then
+              echo "Missing $entry in .gitignore"
+              exit 1
+            fi
+          done
+          tracked="$(git ls-files | grep -E '(^|/)\.env($|\.)' | grep -v '\.env\.example$' || true)"
+          if [ -n "$tracked" ]; then
+            echo "Tracked .env files detected:"
+            echo "$tracked"
+            exit 1
+          fi
+          echo ".gitignore check passed and zero .env files are tracked."
+
+      - name: Run Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  dependency-audit:
+    name: Dependency Audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run npm audit (high & critical)
+        run: npm audit --audit-level=high
+
+  semgrep-sast:
+    name: Semgrep SAST
+    runs-on: ubuntu-latest
+    container:
+      image: semgrep/semgrep
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run Semgrep SAST
+        run: |
+          semgrep \
+            --config p/nextjs \
+            --config p/typescript \
+            --config p/owasp-top-ten \
+            --error \
+            --exclude .next \
+            --exclude node_modules \
+            --exclude big-store-antigravity-pack \
+            --exclude tests \
+            --exclude scripts
+
+  build-and-security-qa:
+    name: Build & Defensive Security QA
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: big_store
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/big_store?schema=public
+      NEXT_PUBLIC_SITE_URL: http://127.0.0.1:3000
+      BASE_URL: http://127.0.0.1:3000
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate ephemeral CI session secret
+        run: echo "ADMIN_SESSION_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+
+      - name: Apply Prisma migrations and seed database
+        run: |
+          npx prisma migrate deploy
+          npx prisma db seed
+
+      - name: Type check
+        run: npx tsc --noEmit
+
+      - name: Build Next.js app
+        run: npm run build
+
+      - name: Start server and run defensive security QA suite
+        run: |
+          npx next start -H 127.0.0.1 -p 3000 > /tmp/next.log 2>&1 &
+          SERVER_PID=$!
+          trap "kill $SERVER_PID 2>/dev/null || true" EXIT
+
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:3000/ > /dev/null; then
+              echo "Server is ready."
+              break
+            fi
+            if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+              echo "Server exited prematurely."
+              cat /tmp/next.log
+              exit 1
+            fi
+            sleep 1
+          done
+
+          if ! curl -sf http://127.0.0.1:3000/ > /dev/null; then
+            echo "Server failed to become ready within 30s."
+            cat /tmp/next.log
+            exit 1
+          fi
+
+          npm run test:security
+
+      - name: Dump Next.js server logs on failure
+        if: failure()
+        run: cat /tmp/next.log 2>/dev/null || true

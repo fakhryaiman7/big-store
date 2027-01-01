@@ -1,0 +1,321 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  CUSTOMER
+  ADMIN
+}
+
+enum DiscountType {
+  PERCENT
+  FIXED
+}
+
+enum ShippingPayer {
+  RECIPIENT
+  SENDER
+}
+
+enum ShipmentStatus {
+  PENDING
+  CONFIRMED
+  SHIPPED
+  DELIVERED
+  PARTIAL_RETURN
+  RETURNED
+  RETURNED_TO_SENDER
+  CANCELLED
+}
+
+enum SettingGroup {
+  BRAND
+  HERO
+  ANNOUNCEMENT
+  PROMO_BANNER
+  TRUST_BAR
+  CONTACT
+  INVOICE
+  FOOTER
+}
+
+model User {
+  id           String    @id @default(cuid())
+  name         String
+  email        String    @unique
+  phone        String
+  passwordHash String
+  role         UserRole  @default(CUSTOMER)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  sessions  Session[]
+  addresses Address[]
+  orders    Order[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Address {
+  id            String   @id @default(cuid())
+  userId        String
+  label         String
+  governorateId String
+  city          String
+  street        String
+  building      String?
+  notes         String?
+  isDefault     Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user        User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  governorate ShippingGovernorate @relation(fields: [governorateId], references: [id])
+
+  @@index([userId])
+}
+
+model Category {
+  id                String   @id @default(cuid())
+  slug              String   @unique
+  nameAr            String
+  nameEn            String
+  imageUrl          String?
+  sortOrder         Int      @default(0)
+  isVisible         Boolean  @default(true)
+  isComingSoon      Boolean  @default(false)
+  comingSoonBadgeAr String   @default("قريباً")
+  comingSoonBadgeEn String   @default("Coming Soon")
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  products Product[]
+
+  @@index([sortOrder])
+}
+
+model Product {
+  id                  String   @id @default(cuid())
+  slug                String   @unique
+  categoryId          String
+  titleAr             String
+  titleEn             String
+  descriptionAr       String
+  descriptionEn       String
+  fabricCareAr        String?
+  fabricCareEn        String?
+  priceMinor          Int
+  compareAtPriceMinor Int?
+  isFeatured          Boolean  @default(false)
+  isOnOffer           Boolean  @default(false)
+  isActive            Boolean  @default(true)
+  sortOrder           Int      @default(0)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  category   Category          @relation(fields: [categoryId], references: [id])
+  images     ProductImage[]
+  variants   ProductVariant[]
+  packTiers  ProductPackTier[]
+  orderItems OrderItem[]
+
+  @@index([categoryId])
+  @@index([isActive, sortOrder])
+  @@index([isFeatured])
+  @@index([isOnOffer])
+}
+
+model ProductImage {
+  id        String  @id @default(cuid())
+  productId String
+  url       String
+  altAr     String  @default("")
+  altEn     String  @default("")
+  isPrimary Boolean @default(false)
+  sortOrder Int     @default(0)
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, sortOrder])
+}
+
+model ProductVariant {
+  id          String @id @default(cuid())
+  productId   String
+  sku         String @unique
+  size        String
+  colorNameAr String
+  colorNameEn String
+  colorHex    String @default("#1C1917")
+  stock       Int    @default(0)
+
+  product    Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  orderItems OrderItem[]
+
+  @@index([productId])
+}
+
+model ProductPackTier {
+  id             String  @id @default(cuid())
+  productId      String
+  minQuantity    Int
+  packPriceMinor Int
+  labelAr        String
+  labelEn        String
+  isActive       Boolean @default(true)
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, minQuantity])
+}
+
+model ShippingGovernorate {
+  id              String  @id @default(cuid())
+  code            String  @unique
+  nameAr          String
+  nameEn          String
+  shippingFeeMinor Int
+  estimatedDaysAr String
+  estimatedDaysEn String
+  isActive        Boolean @default(true)
+  sortOrder       Int     @default(0)
+
+  addresses Address[]
+  orders    Order[]
+
+  @@index([isActive, sortOrder])
+}
+
+model Coupon {
+  id            String       @id @default(cuid())
+  code          String       @unique
+  discountType  DiscountType
+  discountValue Int
+  minOrderMinor Int?
+  maxUses       Int?
+  usedCount     Int          @default(0)
+  expiresAt     DateTime?
+  isActive      Boolean      @default(true)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+}
+
+model Order {
+  id                  String         @id @default(cuid())
+  orderNumber         String         @unique
+  userId              String
+  merchantCode        String?
+  waybillNumber       String?
+  pickupReceiptNumber String?
+  recipientName       String
+  recipientPhone      String
+  recipientPhoneAlt   String?
+  governorateId       String?
+  governorateNameAr   String
+  areaCity            String
+  addressLine         String
+  shippingPayer       ShippingPayer  @default(RECIPIENT)
+  shipmentStatus      ShipmentStatus @default(PENDING)
+  subtotalMinor       Int
+  discountMinor       Int            @default(0)
+  couponCode          String?
+  entryTotalMinor     Int
+  collectedTotalMinor Int
+  shippingFeeMinor    Int
+  paymentMethod       String         @default("COD")
+  customerNotes       String?
+  adminNotes          String?
+  paymentRecordId     String?
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+
+  user          User                 @relation(fields: [userId], references: [id])
+  governorate   ShippingGovernorate? @relation(fields: [governorateId], references: [id])
+  paymentRecord PaymentRecord?       @relation(fields: [paymentRecordId], references: [id], onDelete: SetNull)
+  items         OrderItem[]
+
+  @@index([userId])
+  @@index([shipmentStatus])
+  @@index([paymentRecordId])
+  @@index([waybillNumber])
+  @@index([createdAt])
+}
+
+model OrderItem {
+  id             String  @id @default(cuid())
+  orderId        String
+  productId      String?
+  variantId      String?
+  titleAr        String
+  titleEn        String
+  size           String
+  colorNameAr    String
+  quantity       Int
+  unitPriceMinor Int
+  lineTotalMinor Int
+  imageUrl       String?
+
+  order   Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product?        @relation(fields: [productId], references: [id], onDelete: SetNull)
+  variant ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+}
+
+model PaymentRecord {
+  id                 String   @id @default(cuid())
+  code               Int      @unique
+  recordDate         DateTime @default(now())
+  paidFrom           String   @default("من الشركة")
+  paidTo             String   @default("للعميل")
+  amountMinor        Int
+  notes              String   @default("")
+  transferImageUrl   String?
+  paymentMethodLabel String   @default("إنستا باي")
+  clientDisplayName  String   @default("هاني عشم الله ( BIG STORE )")
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  orders Order[]
+
+  @@index([recordDate])
+}
+
+model SiteSetting {
+  key       String       @id
+  group     SettingGroup
+  valueJson Json
+  updatedAt DateTime     @updatedAt
+
+  @@index([group])
+}
+
+model MediaAsset {
+  id        String   @id @default(cuid())
+  filename  String
+  mimeType  String
+  data      Bytes
+  createdAt DateTime @default(now())
+}
+
+model RateLimitBucket {
+  key     String   @id
+  count   Int      @default(0)
+  resetAt DateTime
+}
