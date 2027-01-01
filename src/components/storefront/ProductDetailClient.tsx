@@ -12,7 +12,7 @@ import {
   Plus,
   Sparkles,
 } from "lucide-react";
-import { buildWhatsAppUrl, calcDiscountPercent, formatEgp, type Locale } from "@/lib/format";
+import { calcDiscountPercent, formatEgp, sanitizeSafeHref, type Locale } from "@/lib/format";
 import { calculateProductPackTotal, type PackTierInput } from "@/lib/pricing";
 import { UI_DICT } from "@/lib/dict";
 import { useCart } from "./CartContext";
@@ -50,10 +50,10 @@ interface ProductDetailProps {
     }>;
   };
   locale: Locale;
-  whatsapp: string;
+  messengerUrl: string;
 }
 
-export default function ProductDetailClient({ product, locale, whatsapp }: ProductDetailProps) {
+export default function ProductDetailClient({ product, locale, messengerUrl }: ProductDetailProps) {
   const router = useRouter();
   const { addItem } = useCart();
   const t = UI_DICT[locale];
@@ -137,10 +137,8 @@ export default function ProductDetailClient({ product, locale, whatsapp }: Produ
     }
   }
 
-  const waInquiry = buildWhatsAppUrl(
-    whatsapp,
-    `مرحباً بيج ستور، أرغب في الاستفسار عن: ${product.titleAr} (مقاس ${activeVariant?.size ?? ""} - لون ${activeVariant?.colorNameAr ?? ""} - كمية ${quantity}).`
-  );
+  const safeMessengerUrl = sanitizeSafeHref(messengerUrl, "");
+  const hasMessenger = Boolean(safeMessengerUrl && /^https?:\/\//.test(safeMessengerUrl));
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-16 lg:py-20">
@@ -405,15 +403,15 @@ export default function ProductDetailClient({ product, locale, whatsapp }: Produ
             </button>
           </div>
 
-          {whatsapp && (
+          {hasMessenger && (
             <a
-              href={waInquiry}
+              href={safeMessengerUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="w-full inline-flex items-center justify-center gap-2 py-3 px-6 rounded-full border border-[#18181B] text-[#18181B] text-sm font-bold hover:bg-[#18181B] hover:text-white transition-colors duration-200"
             >
               <MessageCircle className="w-4 h-4" aria-hidden="true" />
-              <span>{locale === "ar" ? "استفسر أو اطلب عبر واتساب" : "Ask on WhatsApp"}</span>
+              <span>{locale === "ar" ? "تواصل معنا على ماسنجر" : "Message Us on Messenger"}</span>
             </a>
           )}
 

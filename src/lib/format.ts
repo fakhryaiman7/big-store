@@ -81,16 +81,6 @@ export function calcDiscountPercent(priceMinor: number, compareAtPriceMinor?: nu
   return Math.round(((compareAtPriceMinor - priceMinor) / compareAtPriceMinor) * 100);
 }
 
-export function buildWhatsAppUrl(phoneRaw: string, message: string): string {
-  const digits = phoneRaw.replace(/\D/g, "");
-  const normalized = digits.startsWith("20")
-    ? digits
-    : digits.startsWith("0")
-    ? `2${digits}`
-    : digits;
-  return `https://wa.me/${normalized}?text=${encodeURIComponent(message)}`;
-}
-
 export function safeSlugify(input: string): string {
   return input
     .trim()

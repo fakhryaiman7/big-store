@@ -32,7 +32,7 @@ export default async function ProductDetailPage({
     <ProductDetailClient
       product={product}
       locale={locale}
-      whatsapp={settings.contact.whatsapp}
+      messengerUrl={settings.contact.messengerUrl}
     />
   );
 }

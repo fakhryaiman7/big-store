@@ -1,9 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { MessageCircle, Search, X } from "lucide-react";
+import { Search, X } from "lucide-react";
 import {
-  buildWhatsAppUrl,
   formatDateDDMMYYYY,
   formatEgp,
   SHIPMENT_STATUS_COLORS,
@@ -115,16 +114,6 @@ export default function CustomersClient({ initial }: { initial: CustomerRow[] })
               </button>
             </div>
             <div className="flex-1 overflow-y-auto p-5 space-y-5">
-              <a
-                href={buildWhatsAppUrl(selected.phone, `مرحباً ${selected.name}، معك فريق بيج ستور.`)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700"
-              >
-                <MessageCircle className="w-4 h-4" aria-hidden="true" />
-                <span>تواصل عبر واتساب</span>
-              </a>
-
               <div>
                 <h3 className="text-sm font-extrabold mb-2">العناوين المحفوظة</h3>
                 {selected.addresses.length === 0 ? (

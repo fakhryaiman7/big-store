@@ -74,11 +74,8 @@ export interface PromoBannerSettings {
 }
 
 export interface ContactSettings {
-  whatsapp: string;
-  phone: string;
-  email: string;
+  messengerUrl: string;
   facebookUrl: string;
-  instagramUrl: string;
   addressAr: string;
   addressEn: string;
   shippingPolicyAr: string;
@@ -199,11 +196,8 @@ export const DEFAULT_SITE_SETTINGS: AllSiteSettings = {
     stat2LabelEn: "Saved on 4-Piece Bundle",
   },
   contact: {
-    whatsapp: "",
-    phone: "",
-    email: "info@bigstore.eg",
-    facebookUrl: "",
-    instagramUrl: "",
+    messengerUrl: "https://m.me/61569628134296",
+    facebookUrl: "https://www.facebook.com/profile.php?id=61569628134296",
     addressAr: "الشرقية — مصر · شحن لجميع المحافظات",
     addressEn: "Sharqia, Egypt · Nationwide Delivery",
     shippingPolicyAr:
@@ -238,11 +232,39 @@ export const SETTING_KEY_META: Record<keyof AllSiteSettings, { key: string; grou
   invoice: { key: "invoice", group: "INVOICE" },
 };
 
+export const CONTACT_SETTING_KEYS: ReadonlyArray<keyof ContactSettings> = [
+  "messengerUrl",
+  "facebookUrl",
+  "addressAr",
+  "addressEn",
+  "shippingPolicyAr",
+  "shippingPolicyEn",
+  "exchangePolicyAr",
+  "exchangePolicyEn",
+];
+
 function mergeSection<T extends object>(defaults: T, incoming: unknown): T {
   if (!incoming || typeof incoming !== "object" || Array.isArray(incoming)) {
     return defaults;
   }
   return { ...defaults, ...(incoming as Partial<T>) };
+}
+
+function mergeContactSection(defaults: ContactSettings, incoming: unknown): ContactSettings {
+  const obj =
+    incoming && typeof incoming === "object" && !Array.isArray(incoming)
+      ? (incoming as Record<string, unknown>)
+      : {};
+  return {
+    messengerUrl: typeof obj.messengerUrl === "string" ? obj.messengerUrl : defaults.messengerUrl,
+    facebookUrl: typeof obj.facebookUrl === "string" ? obj.facebookUrl : defaults.facebookUrl,
+    addressAr: typeof obj.addressAr === "string" ? obj.addressAr : defaults.addressAr,
+    addressEn: typeof obj.addressEn === "string" ? obj.addressEn : defaults.addressEn,
+    shippingPolicyAr: typeof obj.shippingPolicyAr === "string" ? obj.shippingPolicyAr : defaults.shippingPolicyAr,
+    shippingPolicyEn: typeof obj.shippingPolicyEn === "string" ? obj.shippingPolicyEn : defaults.shippingPolicyEn,
+    exchangePolicyAr: typeof obj.exchangePolicyAr === "string" ? obj.exchangePolicyAr : defaults.exchangePolicyAr,
+    exchangePolicyEn: typeof obj.exchangePolicyEn === "string" ? obj.exchangePolicyEn : defaults.exchangePolicyEn,
+  };
 }
 
 export async function getSiteSettings(): Promise<AllSiteSettings> {
@@ -257,7 +279,7 @@ export async function getSiteSettings(): Promise<AllSiteSettings> {
       announcement: mergeSection(DEFAULT_SITE_SETTINGS.announcement, map.get("announcement")),
       hero: mergeSection(DEFAULT_SITE_SETTINGS.hero, map.get("hero")),
       promoBanner: mergeSection(DEFAULT_SITE_SETTINGS.promoBanner, map.get("promoBanner")),
-      contact: mergeSection(DEFAULT_SITE_SETTINGS.contact, map.get("contact")),
+      contact: mergeContactSection(DEFAULT_SITE_SETTINGS.contact, map.get("contact")),
       footer: mergeSection(DEFAULT_SITE_SETTINGS.footer, map.get("footer")),
       invoice: mergeSection(DEFAULT_SITE_SETTINGS.invoice, map.get("invoice")),
     };

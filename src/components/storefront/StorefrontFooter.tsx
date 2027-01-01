@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { MessageCircle, Facebook, Phone, MapPin } from "lucide-react";
-import { buildWhatsAppUrl, sanitizeSafeHref, type Locale } from "@/lib/format";
+import { MessageCircle, Facebook, MapPin } from "lucide-react";
+import { sanitizeSafeHref, type Locale } from "@/lib/format";
 import { UI_DICT } from "@/lib/dict";
 import type { AllSiteSettings } from "@/lib/cms";
 
@@ -12,15 +12,10 @@ export default function StorefrontFooter({
   settings: AllSiteSettings;
 }) {
   const t = UI_DICT[locale];
-  const hasWhatsapp = Boolean(settings.contact.whatsapp?.trim());
-  const hasPhone = Boolean(settings.contact.phone?.trim());
-  const hasFacebook = Boolean(settings.contact.facebookUrl?.trim());
-  const waUrl = hasWhatsapp
-    ? buildWhatsAppUrl(
-        settings.contact.whatsapp,
-        locale === "ar" ? "مرحباً بيج ستور، أرغب في الاستفسار عن المنتجات." : "Hello BIG STORE, I would like to inquire about your products."
-      )
-    : "";
+  const messengerHref = sanitizeSafeHref(settings.contact.messengerUrl, "");
+  const facebookHref = sanitizeSafeHref(settings.contact.facebookUrl, "");
+  const hasMessenger = Boolean(messengerHref && /^https?:\/\//.test(messengerHref));
+  const hasFacebook = Boolean(facebookHref && /^https?:\/\//.test(facebookHref));
 
   return (
     <footer id="contact" className="bg-[#FAF6F4] border-t border-[#F0E6E2]">
@@ -90,32 +85,26 @@ export default function StorefrontFooter({
 
         <div className="space-y-3">
           <h3 className="text-sm font-extrabold text-[#1C1917] mb-4">{t.footerContact}</h3>
-          {hasPhone && (
-            <p className="flex items-center gap-2 text-sm text-[#6B6560]">
-              <Phone className="w-4 h-4 text-[#B86B77] shrink-0" aria-hidden="true" />
-              <span dir="ltr" className="tabular-nums">{settings.contact.phone}</span>
-            </p>
-          )}
           <p className="flex items-start gap-2 text-sm text-[#6B6560]">
             <MapPin className="w-4 h-4 text-[#B86B77] shrink-0 mt-0.5" aria-hidden="true" />
             <span>{locale === "ar" ? settings.contact.addressAr : settings.contact.addressEn}</span>
           </p>
-          {(hasWhatsapp || hasFacebook) && (
+          {(hasMessenger || hasFacebook) && (
             <div className="flex flex-wrap gap-2 pt-2">
-              {hasWhatsapp && (
+              {hasMessenger && (
                 <a
-                  href={waUrl}
+                  href={messengerHref}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#18181B] text-white text-xs font-bold hover:bg-[#B86B77] transition-colors duration-200"
                 >
                   <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{t.whatsappBtn}</span>
+                  <span>{t.messengerBtn}</span>
                 </a>
               )}
               {hasFacebook && (
                 <a
-                  href={sanitizeSafeHref(settings.contact.facebookUrl, "https://www.facebook.com")}
+                  href={facebookHref}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-[#18181B] text-[#18181B] text-xs font-bold hover:bg-[#18181B] hover:text-white transition-colors duration-200"

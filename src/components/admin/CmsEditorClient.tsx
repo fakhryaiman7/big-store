@@ -5,14 +5,15 @@ import { Save, CheckCircle2 } from "lucide-react";
 import type { AllSiteSettings } from "@/lib/cms";
 import ImageUploader from "./ImageUploader";
 
-type TabId = "brand" | "announcement" | "hero" | "promoBanner" | "contact" | "invoice";
+type TabId = "brand" | "announcement" | "hero" | "promoBanner" | "contact" | "policies" | "invoice";
 
 const TABS: Array<{ id: TabId; label: string }> = [
   { id: "brand", label: "الهوية واللوجو" },
   { id: "announcement", label: "الشريط العلوي" },
   { id: "hero", label: "الهيرو الرئيسي" },
   { id: "promoBanner", label: "البانر الأوسط" },
-  { id: "contact", label: "التواصل والسياسات" },
+  { id: "contact", label: "التواصل" },
+  { id: "policies", label: "السياسات والفوتر" },
   { id: "invoice", label: "إعدادات الفواتير" },
 ];
 
@@ -26,19 +27,21 @@ export default function CmsEditorClient({ initial }: { initial: AllSiteSettings 
     setSaving(true);
     setSavedMsg("");
     try {
-      const value = section === "contact" ? settings.contact : settings[section];
+      const apiSection = section === "policies" ? "contact" : section;
+      const value = apiSection === "contact" ? settings.contact : settings[apiSection];
       const res = await fetch("/api/admin/cms", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ section, value }),
+        body: JSON.stringify({ section: apiSection, value }),
       });
       if (res.ok) {
-        if (section === "contact") {
-          await fetch("/api/admin/cms", {
+        if (section === "policies") {
+          const footerRes = await fetch("/api/admin/cms", {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ section: "footer", value: settings.footer }),
           });
+          if (!footerRes.ok) return;
         }
         setSavedMsg("تم حفظ التغييرات ونشرها مباشرة على المتجر!");
       }
@@ -52,7 +55,8 @@ export default function CmsEditorClient({ initial }: { initial: AllSiteSettings 
     label: string,
     value: string,
     onChange: (val: string) => void,
-    multiline = false
+    multiline = false,
+    dir?: "ltr" | "rtl"
   ) {
     return (
       <div>
@@ -61,6 +65,7 @@ export default function CmsEditorClient({ initial }: { initial: AllSiteSettings 
           <textarea
             id={id}
             rows={3}
+            dir={dir}
             value={value}
             onChange={(e) => onChange(e.target.value)}
             className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
@@ -69,6 +74,7 @@ export default function CmsEditorClient({ initial }: { initial: AllSiteSettings 
           <input
             id={id}
             type="text"
+            dir={dir}
             value={value}
             onChange={(e) => onChange(e.target.value)}
             className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
@@ -181,13 +187,28 @@ export default function CmsEditorClient({ initial }: { initial: AllSiteSettings 
         )}
 
         {tab === "contact" && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {field(
+              "ct-messenger",
+              "رابط ماسنجر (Messenger URL)",
+              settings.contact.messengerUrl,
+              (v) => setSettings((s) => ({ ...s, contact: { ...s.contact, messengerUrl: v } })),
+              false,
+              "ltr"
+            )}
+            {field(
+              "ct-fb",
+              "رابط صفحة فيسبوك (Facebook Page URL)",
+              settings.contact.facebookUrl,
+              (v) => setSettings((s) => ({ ...s, contact: { ...s.contact, facebookUrl: v } })),
+              false,
+              "ltr"
+            )}
+          </div>
+        )}
+
+        {tab === "policies" && (
           <>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {field("ct-wa", "رقم واتساب", settings.contact.whatsapp, (v) => setSettings((s) => ({ ...s, contact: { ...s.contact, whatsapp: v } })))}
-              {field("ct-ph", "رقم الهاتف", settings.contact.phone, (v) => setSettings((s) => ({ ...s, contact: { ...s.contact, phone: v } })))}
-              {field("ct-fb", "رابط صفحة فيسبوك", settings.contact.facebookUrl, (v) => setSettings((s) => ({ ...s, contact: { ...s.contact, facebookUrl: v } })))}
-              {field("ct-ig", "رابط انستجرام", settings.contact.instagramUrl, (v) => setSettings((s) => ({ ...s, contact: { ...s.contact, instagramUrl: v } })))}
-            </div>
             {field("ct-ship", "سياسة الشحن والتوصيل", settings.contact.shippingPolicyAr, (v) => setSettings((s) => ({ ...s, contact: { ...s.contact, shippingPolicyAr: v } })), true)}
             {field("ct-exch", "سياسة الاستبدال والاسترجاع", settings.contact.exchangePolicyAr, (v) => setSettings((s) => ({ ...s, contact: { ...s.contact, exchangePolicyAr: v } })), true)}
             {field("ft-copy", "نص حقوق الملكية في الفوتر", settings.footer.copyrightAr, (v) => setSettings((s) => ({ ...s, footer: { ...s.footer, copyrightAr: v } })))}

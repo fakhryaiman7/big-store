@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { MessageCircle, Sparkles, X } from "lucide-react";
-import { buildWhatsAppUrl, type Locale } from "@/lib/format";
+import { sanitizeSafeHref, type Locale } from "@/lib/format";
 import { UI_DICT } from "@/lib/dict";
 
 export interface StorefrontCategoryItem {
@@ -21,14 +21,16 @@ export interface StorefrontCategoryItem {
 export default function CategoriesSection({
   categories,
   locale,
-  whatsapp,
+  messengerUrl,
 }: {
   categories: StorefrontCategoryItem[];
   locale: Locale;
-  whatsapp: string;
+  messengerUrl: string;
 }) {
   const [comingSoonCat, setComingSoonCat] = useState<StorefrontCategoryItem | null>(null);
   const t = UI_DICT[locale];
+  const safeMessengerUrl = sanitizeSafeHref(messengerUrl, "");
+  const hasMessenger = Boolean(safeMessengerUrl && /^https?:\/\//.test(safeMessengerUrl));
 
   return (
     <section id="categories" className="max-w-7xl mx-auto px-4 sm:px-6 py-16 lg:py-20">
@@ -123,12 +125,9 @@ export default function CategoriesSection({
             <p className="text-sm text-[#6B6560] leading-relaxed mb-6">
               {t.comingSoonModalDesc}
             </p>
-            {whatsapp ? (
+            {hasMessenger ? (
               <a
-                href={buildWhatsAppUrl(
-                  whatsapp,
-                  `مرحباً بيج ستور، أرجو تنبيهي عند توفر قسم ${comingSoonCat.nameAr}.`
-                )}
+                href={safeMessengerUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center justify-center gap-2 w-full py-3 px-6 rounded-full bg-[#18181B] text-white text-sm font-bold hover:bg-[#B86B77] transition-colors duration-200"

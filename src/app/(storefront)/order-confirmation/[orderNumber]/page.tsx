@@ -4,7 +4,7 @@ import { CheckCircle2, MessageCircle, Package } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { requireUserRedirect } from "@/lib/auth";
 import { getSiteSettings } from "@/lib/cms";
-import { buildWhatsAppUrl, formatEgp } from "@/lib/format";
+import { formatEgp, sanitizeSafeHref } from "@/lib/format";
 import { getLocale } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
@@ -29,7 +29,8 @@ export default async function OrderConfirmationPage({
     notFound();
   }
 
-  const waMessage = `مرحباً بيج ستور، تم تأكيد طلبي رقم #${order.orderNumber} باسم ${order.recipientName} بإجمالي ${formatEgp(order.entryTotalMinor, "ar")}.`;
+  const safeMessengerUrl = sanitizeSafeHref(settings.contact.messengerUrl, "");
+  const hasMessenger = Boolean(safeMessengerUrl && /^https?:\/\//.test(safeMessengerUrl));
 
   return (
     <div className="max-w-2xl mx-auto px-4 sm:px-6 py-16 lg:py-20">
@@ -81,15 +82,15 @@ export default async function OrderConfirmationPage({
         </div>
 
         <div className="flex flex-wrap gap-3 justify-center pt-2">
-          {settings.contact.whatsapp && (
+          {hasMessenger && (
             <a
-              href={buildWhatsAppUrl(settings.contact.whatsapp, waMessage)}
+              href={safeMessengerUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#18181B] text-white text-sm font-bold hover:bg-[#B86B77] transition-colors duration-200"
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-full border border-[#18181B] text-[#18181B] text-sm font-bold hover:bg-[#18181B] hover:text-white transition-colors duration-200"
             >
               <MessageCircle className="w-4 h-4" aria-hidden="true" />
-              <span>تأكيد عبر واتساب</span>
+              <span>{locale === "ar" ? "تواصل معنا على ماسنجر" : "Message Us on Messenger"}</span>
             </a>
           )}
           <Link

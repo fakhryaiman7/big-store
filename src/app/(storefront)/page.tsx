@@ -145,7 +145,7 @@ export default async function HomePage() {
       {/* 2. Shop By Categories */}
       <CategoriesSection
         locale={locale}
-        whatsapp={settings.contact.whatsapp}
+        messengerUrl={settings.contact.messengerUrl}
         categories={categories.map((c) => ({
           id: c.id,
           slug: c.slug,

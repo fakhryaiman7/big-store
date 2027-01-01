@@ -1,10 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Search, Download, MessageCircle, X, Save } from "lucide-react";
+import { Search, Download, X, Save } from "lucide-react";
 import {
   ALL_SHIPMENT_STATUSES,
-  buildWhatsAppUrl,
   formatDateDDMMYYYY,
   formatEgp,
   formatInvoiceAmount,
@@ -228,18 +227,6 @@ export default function OrdersManagerClient({ initialOrders }: { initialOrders: 
 
             <div className="flex-1 overflow-y-auto p-5 space-y-5">
               <div className="flex flex-wrap gap-2">
-                <a
-                  href={buildWhatsAppUrl(
-                    activeOrder.recipientPhone,
-                    `مرحباً ${activeOrder.recipientName}، معك بيج ستور لتأكيد طلبك رقم #${activeOrder.orderNumber} بإجمالي ${formatEgp(activeOrder.entryTotalMinor, "ar")}.`
-                  )}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700"
-                >
-                  <MessageCircle className="w-4 h-4" aria-hidden="true" />
-                  <span>تأكيد عبر واتساب</span>
-                </a>
                 <span className="inline-flex items-center px-3 py-2 rounded-xl bg-slate-100 text-xs font-bold text-slate-700">
                   {activeOrder.addressLine}
                 </span>

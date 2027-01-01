@@ -2,7 +2,13 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAdminApi } from "@/lib/auth";
-import { getSiteSettings, revalidateStorefront, SETTING_KEY_META, type AllSiteSettings } from "@/lib/cms";
+import {
+  CONTACT_SETTING_KEYS,
+  getSiteSettings,
+  revalidateStorefront,
+  SETTING_KEY_META,
+  type AllSiteSettings,
+} from "@/lib/cms";
 import { sanitizeSafeHref } from "@/lib/format";
 
 const cmsUpdateSchema = z.object({
@@ -47,11 +53,17 @@ export async function PUT(req: Request) {
   const section = parsed.data.section as keyof AllSiteSettings;
   const meta = SETTING_KEY_META[section];
   const sanitized = sanitizeCmsUrls(parsed.data.value);
+  const valueToSave =
+    section === "contact"
+      ? Object.fromEntries(
+          CONTACT_SETTING_KEYS.filter((k) => k in sanitized).map((k) => [k, sanitized[k]])
+        )
+      : sanitized;
 
   await prisma.siteSetting.upsert({
     where: { key: meta.key },
-    update: { group: meta.group, valueJson: sanitized as object },
-    create: { key: meta.key, group: meta.group, valueJson: sanitized as object },
+    update: { group: meta.group, valueJson: valueToSave as object },
+    create: { key: meta.key, group: meta.group, valueJson: valueToSave as object },
   });
 
   revalidateStorefront();
