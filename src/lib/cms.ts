@@ -194,8 +194,8 @@ export const DEFAULT_SITE_SETTINGS: AllSiteSettings = {
         icon: "truck",
         titleAr: "شحن لكل المحافظات",
         titleEn: "All 27 Governorates",
-        subtitleAr: "توصيل سريع خلال 1–5 أيام",
-        subtitleEn: "Fast delivery in 1–5 days",
+        subtitleAr: "توصيل لحد باب البيت في كل مصر",
+        subtitleEn: "Doorstep delivery across Egypt",
       },
     ],
   },
@@ -229,9 +229,9 @@ export const DEFAULT_SITE_SETTINGS: AllSiteSettings = {
     addressAr: "الشرقية — مصر · شحن لجميع المحافظات",
     addressEn: "Sharqia, Egypt · Nationwide Delivery",
     shippingPolicyAr:
-      "يتم شحن الطلبات خلال 24 ساعة وتصل خلال 1–2 يوم للشرقية والقاهرة والجيزة و2–5 أيام لباقي المحافظات مع حق المعاينة قبل الاستلام.",
+      "شحن متاح لجميع محافظات مصر مع حق فتح ومعاينة الطلب بالكامل أمام المندوب قبل الدفع (لا يوجد استرجاع أو استبدال بعد الاستلام).",
     shippingPolicyEn:
-      "Orders ship within 24 hours and arrive in 1–2 days for Sharqia/Cairo/Giza and 2–5 days nationwide with inspection before payment.",
+      "Shipping available across Egypt with full inspection in front of the courier before payment (no returns or exchanges after acceptance).",
     exchangePolicyAr:
       "المعاينة قبل الاستلام: يمكنك فتح ومعاينة الطلب بالكامل أمام المندوب قبل الدفع. في حالة عدم القبول يتم إرجاع الطلب مع المندوب فوراً، ولا يوجد استرجاع أو استبدال بعد الاستلام ومغادرة المندوب.",
     exchangePolicyEn:

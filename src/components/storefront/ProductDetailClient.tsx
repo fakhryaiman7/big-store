@@ -13,6 +13,7 @@ import {
   Sparkles,
   Ruler,
   X,
+  ChevronDown,
 } from "lucide-react";
 import { calcDiscountPercent, formatEgp, sanitizeSafeHref, type Locale } from "@/lib/format";
 import { calculateProductPackTotal, type PackTierInput } from "@/lib/pricing";
@@ -64,7 +65,7 @@ export default function ProductDetailClient({
   sizeGuideRows = [],
 }: ProductDetailProps) {
   const router = useRouter();
-  const { addItem } = useCart();
+  const { addItem, closeCart } = useCart();
   const t = UI_DICT[locale];
 
   const [activeImageIdx, setActiveImageIdx] = useState(0);
@@ -94,7 +95,8 @@ export default function ProductDetailClient({
   const [selectedColor, setSelectedColor] = useState<string>(initialVariant?.colorNameAr ?? "");
   const [selectedSize, setSelectedSize] = useState<string>(initialVariant?.size ?? "");
   const [quantity, setQuantity] = useState<number>(1);
-  const [selectedPackQty, setSelectedPackQty] = useState<number | null>(1);
+  const [selectedPackTierId, setSelectedPackTierId] = useState<string | null>(null);
+  const [packSelections, setPackSelections] = useState<Array<{ colorNameAr: string; size: string }>>([]);
 
   const availableSizesForColor = useMemo(() => {
     return product.variants.filter((v) => !selectedColor || v.colorNameAr === selectedColor);
@@ -108,10 +110,56 @@ export default function ProductDetailClient({
     );
   }, [product.variants, selectedColor, selectedSize, availableSizesForColor]);
 
+  const activePackTier = useMemo(() => {
+    if (!selectedPackTierId) return null;
+    return product.packTiers.find((tier) => tier.id === selectedPackTierId) ?? null;
+  }, [product.packTiers, selectedPackTierId]);
+
+  const isMultiPackMode = Boolean(
+    activePackTier && activePackTier.minQuantity > 1 && product.variants.length > 0
+  );
+
+  const effectiveQuantity = isMultiPackMode && activePackTier ? activePackTier.minQuantity : quantity;
+
   const packCalc = useMemo(() => {
     const tiers: PackTierInput[] = product.packTiers;
-    return calculateProductPackTotal(product.priceMinor, quantity, tiers);
-  }, [product.priceMinor, quantity, product.packTiers]);
+    return calculateProductPackTotal(product.priceMinor, effectiveQuantity, tiers);
+  }, [product.priceMinor, effectiveQuantity, product.packTiers]);
+
+  const packStockError = useMemo(() => {
+    if (!isMultiPackMode || !activePackTier) return "";
+    if (packSelections.length !== activePackTier.minQuantity) {
+      return locale === "ar"
+        ? "يرجى اختيار المقاس واللون لكل قطعة في العرض"
+        : "Please choose a color and size for every piece in the bundle";
+    }
+    const counts = new Map<string, number>();
+    for (const row of packSelections) {
+      const matched = product.variants.find(
+        (v) => v.colorNameAr === row.colorNameAr && v.size === row.size
+      );
+      if (!matched) {
+        return locale === "ar"
+          ? "أحد المقاسات أو الألوان المختارة غير متاح"
+          : "One of the selected color/size combinations is unavailable";
+      }
+      if (matched.stock <= 0) {
+        return locale === "ar"
+          ? `المخزون المتاح من ${matched.colorNameAr} (${matched.size}) هو 0 فقط — اختر لون أو مقاس آخر لإحدى القطع`
+          : `Only 0 left for ${matched.colorNameEn} (${matched.size}) — choose another color or size for one of the pieces`;
+      }
+      counts.set(matched.id, (counts.get(matched.id) ?? 0) + 1);
+    }
+    for (const [variantId, requested] of counts.entries()) {
+      const v = product.variants.find((item) => item.id === variantId);
+      if (v && requested > v.stock) {
+        return locale === "ar"
+          ? `المخزون المتاح من ${v.colorNameAr} (${v.size}) هو ${v.stock} فقط — اختر لون أو مقاس آخر لإحدى القطع`
+          : `Only ${v.stock} left for ${v.colorNameEn} (${v.size}) — choose another color or size for one of the pieces`;
+      }
+    }
+    return "";
+  }, [isMultiPackMode, activePackTier, packSelections, product.variants, locale]);
 
   const discount = calcDiscountPercent(product.priceMinor, product.compareAtPriceMinor);
   const title = locale === "ar" ? product.titleAr : product.titleEn;
@@ -120,6 +168,9 @@ export default function ProductDetailClient({
   const images = product.images.length > 0 ? product.images : [{ id: "fb", url: "/seed/cat-mens-warmers.webp", altAr: title, altEn: title }];
   const currentImg = images[activeImageIdx] ?? images[0];
   const isOutOfStock = activeVariant ? activeVariant.stock <= 0 : false;
+  const canSubmit = isMultiPackMode
+    ? !packStockError && Boolean(activePackTier && packSelections.length === activePackTier.minQuantity)
+    : !isOutOfStock;
 
   function handleSelectColor(colorAr: string) {
     setSelectedColor(colorAr);
@@ -130,12 +181,132 @@ export default function ProductDetailClient({
     if (firstAvail) setSelectedSize(firstAvail.size);
   }
 
-  function handleSelectPack(qty: number) {
-    setSelectedPackQty(qty);
-    setQuantity(activeVariant ? Math.min(Math.max(1, activeVariant.stock), qty) : qty);
+  function handleSelectSingleMode() {
+    setSelectedPackTierId(null);
+    setPackSelections([]);
+    setQuantity(1);
+  }
+
+  function handleSelectPackTier(tier: ProductDetailProps["product"]["packTiers"][number]) {
+    setSelectedPackTierId(tier.id);
+    setQuantity(tier.minQuantity);
+    if (product.variants.length === 0) {
+      setPackSelections([]);
+      return;
+    }
+
+    const count = tier.minQuantity;
+    const rows: Array<{ colorNameAr: string; size: string }> = [];
+
+    if (activeVariant && activeVariant.stock >= count) {
+      for (let i = 0; i < count; i++) {
+        rows.push({ colorNameAr: activeVariant.colorNameAr, size: activeVariant.size });
+      }
+    } else {
+      const remaining = new Map<string, number>();
+      for (const v of product.variants) {
+        remaining.set(v.id, Math.max(0, v.stock));
+      }
+
+      if (activeVariant && (remaining.get(activeVariant.id) ?? 0) > 0) {
+        const take = Math.min(count, remaining.get(activeVariant.id) ?? 0);
+        for (let i = 0; i < take; i++) {
+          rows.push({ colorNameAr: activeVariant.colorNameAr, size: activeVariant.size });
+        }
+        remaining.set(activeVariant.id, (remaining.get(activeVariant.id) ?? 0) - take);
+      }
+
+      for (const v of product.variants) {
+        while (rows.length < count && (remaining.get(v.id) ?? 0) > 0) {
+          rows.push({ colorNameAr: v.colorNameAr, size: v.size });
+          remaining.set(v.id, (remaining.get(v.id) ?? 0) - 1);
+        }
+        if (rows.length >= count) break;
+      }
+
+      const fallbackColor = activeVariant?.colorNameAr ?? initialVariant?.colorNameAr ?? "";
+      const fallbackSize = activeVariant?.size ?? initialVariant?.size ?? "";
+      while (rows.length < count) {
+        rows.push({ colorNameAr: fallbackColor, size: fallbackSize });
+      }
+    }
+
+    setPackSelections(rows);
+  }
+
+  function handlePackRowColorChange(index: number, colorNameAr: string) {
+    setPackSelections((prev) =>
+      prev.map((row, idx) => {
+        if (idx !== index) return row;
+        const matches = product.variants.filter((v) => v.colorNameAr === colorNameAr);
+        const sameSize = matches.find((v) => v.size === row.size && v.stock > 0);
+        if (sameSize) {
+          return { colorNameAr, size: sameSize.size };
+        }
+        const firstAvail = matches.find((v) => v.stock > 0) ?? matches[0];
+        return { colorNameAr, size: firstAvail?.size ?? row.size };
+      })
+    );
+  }
+
+  function handlePackRowSizeChange(index: number, size: string) {
+    setPackSelections((prev) =>
+      prev.map((row, idx) => (idx === index ? { ...row, size } : row))
+    );
+  }
+
+  function handleApplyFirstToAll() {
+    setPackSelections((prev) => {
+      if (prev.length === 0) return prev;
+      const first = prev[0];
+      return prev.map(() => ({ colorNameAr: first.colorNameAr, size: first.size }));
+    });
   }
 
   function doAdd(goCheckout = false) {
+    if (isMultiPackMode) {
+      if (!canSubmit) return;
+      const grouped = new Map<
+        string,
+        { variant: ProductDetailProps["product"]["variants"][number]; count: number }
+      >();
+      for (const row of packSelections) {
+        const matched = product.variants.find(
+          (v) => v.colorNameAr === row.colorNameAr && v.size === row.size
+        );
+        if (!matched) continue;
+        const existing = grouped.get(matched.id);
+        if (existing) {
+          existing.count += 1;
+        } else {
+          grouped.set(matched.id, { variant: matched, count: 1 });
+        }
+      }
+      for (const { variant, count } of grouped.values()) {
+        addItem({
+          productId: product.id,
+          slug: product.slug,
+          variantId: variant.id,
+          titleAr: product.titleAr,
+          titleEn: product.titleEn,
+          size: variant.size,
+          colorNameAr: variant.colorNameAr,
+          colorNameEn: variant.colorNameEn,
+          imageUrl: images[0].url,
+          unitPriceMinor: product.priceMinor,
+          compareAtPriceMinor: product.compareAtPriceMinor,
+          quantity: count,
+          maxStock: variant.stock,
+          packTiers: product.packTiers,
+        });
+      }
+      if (goCheckout) {
+        closeCart();
+        router.push("/checkout");
+      }
+      return;
+    }
+
     if (isOutOfStock) return;
     addItem({
       productId: product.id,
@@ -154,6 +325,7 @@ export default function ProductDetailClient({
       packTiers: product.packTiers,
     });
     if (goCheckout) {
+      closeCart();
       router.push("/checkout");
     }
   }
@@ -245,9 +417,9 @@ export default function ProductDetailClient({
               <div className="grid grid-cols-1 gap-2">
                 <button
                   type="button"
-                  onClick={() => handleSelectPack(1)}
+                  onClick={handleSelectSingleMode}
                   className={`flex items-center justify-between px-4 py-3 rounded-xl border text-sm transition-colors ${
-                    selectedPackQty === 1 && quantity === 1
+                    selectedPackTierId === null
                       ? "bg-white border-[#18181B] font-bold shadow-xs"
                       : "bg-white/70 border-[#E5D5CF] hover:border-[#B86B77]"
                   }`}
@@ -257,12 +429,12 @@ export default function ProductDetailClient({
                 </button>
                 {product.packTiers.map((tier) => {
                   const savings = Math.max(0, product.priceMinor * tier.minQuantity - tier.packPriceMinor);
-                  const active = quantity === tier.minQuantity;
+                  const active = selectedPackTierId === tier.id;
                   return (
                     <button
                       key={tier.id}
                       type="button"
-                      onClick={() => handleSelectPack(tier.minQuantity)}
+                      onClick={() => handleSelectPackTier(tier)}
                       className={`flex items-center justify-between px-4 py-3 rounded-xl border text-sm transition-colors ${
                         active
                           ? "bg-white border-[#B86B77] ring-1 ring-[#B86B77] font-bold shadow-xs"
@@ -285,121 +457,224 @@ export default function ProductDetailClient({
             </div>
           )}
 
-          {/* Colors */}
-          {colors.length > 0 && (
-            <div className="space-y-2.5">
-              <p className="text-sm font-bold text-[#1C1917]">
-                {locale === "ar" ? "اللون:" : "Color:"}{" "}
-                <span className="text-[#6B6560] font-semibold">
-                  {locale === "ar"
-                    ? selectedColor
-                    : colors.find((c) => c.ar === selectedColor)?.en || selectedColor}
-                </span>
-              </p>
-              <div className="flex flex-wrap gap-2.5">
-                {colors.map((c) => {
-                  const selected = c.ar === selectedColor;
-                  return (
-                    <button
-                      key={c.ar}
-                      type="button"
-                      onClick={() => handleSelectColor(c.ar)}
-                      className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-full border text-xs font-bold transition-colors ${
-                        selected
-                          ? "border-[#18181B] bg-[#FAF6F4]"
-                          : "border-[#E5D5CF] bg-white hover:border-[#B86B77]"
-                      }`}
-                    >
-                      <span
-                        className="w-4 h-4 rounded-full border border-black/15"
-                        style={{ backgroundColor: c.hex }}
-                      />
-                      <span>{locale === "ar" ? c.ar : c.en}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* Sizes */}
-          {availableSizesForColor.length > 0 && (
-            <div className="space-y-2.5">
+          {isMultiPackMode && activePackTier ? (
+            <div className="rounded-2xl bg-white border border-[#E5D5CF] p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm font-bold text-[#1C1917]">
-                  {locale === "ar" ? "المقاس:" : "Size:"}{" "}
-                  {activeVariant && (
-                    <span className={`text-xs font-semibold ms-2 ${activeVariant.stock > 0 ? "text-emerald-700" : "text-[#DC2626]"}`}>
-                      {activeVariant.stock > 0
-                        ? `${t.inStock} (${activeVariant.stock})`
-                        : t.outOfStock}
-                    </span>
-                  )}
+                <p className="text-sm font-extrabold text-[#1C1917]">
+                  {locale === "ar"
+                    ? `اختر المقاس واللون لكل قطعة (${activePackTier.minQuantity} قطع)`
+                    : `Choose color & size for each piece (${activePackTier.minQuantity} pcs)`}
                 </p>
-                {isClothingCategory && sizeGuideRows.length > 0 && (
+                <div className="flex flex-wrap items-center gap-3">
+                  {isClothingCategory && sizeGuideRows.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setSizeGuideOpen(true)}
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-[#B86B77] hover:underline"
+                    >
+                      <Ruler className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{locale === "ar" ? "دليل المقاسات بالوزن" : "Size Guide by Weight"}</span>
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={() => setSizeGuideOpen(true)}
-                    className="inline-flex items-center gap-1.5 text-xs font-bold text-[#B86B77] hover:underline"
+                    onClick={handleApplyFirstToAll}
+                    className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#FAF6F4] border border-[#E5D5CF] text-xs font-bold text-[#1C1917] hover:border-[#B86B77] hover:text-[#B86B77] transition-colors"
                   >
-                    <Ruler className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>{locale === "ar" ? "دليل المقاسات بالوزن" : "Size Guide by Weight"}</span>
+                    <span>{locale === "ar" ? "نفس المقاس واللون للكل" : "Same color & size for all"}</span>
                   </button>
-                )}
+                </div>
               </div>
-              <div className="flex flex-wrap gap-2">
-                {availableSizesForColor.map((v) => {
-                  const selected = v.size === selectedSize;
-                  const disabled = v.stock <= 0;
+
+              <div className="space-y-2.5">
+                {packSelections.map((row, idx) => {
+                  const rowVariants = product.variants.filter(
+                    (v) => !row.colorNameAr || v.colorNameAr === row.colorNameAr
+                  );
                   return (
-                    <button
-                      key={v.id}
-                      type="button"
-                      disabled={disabled}
-                      onClick={() => setSelectedSize(v.size)}
-                      className={`min-w-[54px] px-4 py-2.5 rounded-full border text-sm font-bold transition-colors ${
-                        selected
-                          ? "bg-[#18181B] text-white border-[#18181B]"
-                          : "bg-white text-[#1C1917] border-[#E5D5CF] hover:border-[#B86B77]"
-                      } ${disabled ? "opacity-40 line-through cursor-not-allowed" : ""}`}
+                    <div
+                      key={idx}
+                      className="grid grid-cols-1 sm:grid-cols-12 items-center gap-2 p-2.5 rounded-xl bg-[#FAF6F4] border border-[#F0E6E2]"
                     >
-                      {v.size}
-                    </button>
+                      <span className="sm:col-span-3 text-xs font-extrabold text-[#1C1917] px-1">
+                        {locale === "ar" ? `القطعة ${idx + 1}` : `Piece ${idx + 1}`}
+                      </span>
+
+                      <div className="sm:col-span-5 relative">
+                        <select
+                          aria-label={locale === "ar" ? `لون القطعة ${idx + 1}` : `Piece ${idx + 1} color`}
+                          value={row.colorNameAr}
+                          onChange={(e) => handlePackRowColorChange(idx, e.target.value)}
+                          className="w-full appearance-none rounded-lg border border-[#E5D5CF] bg-white ps-3 pe-8 py-2 text-xs font-bold text-[#1C1917] focus:border-[#B86B77] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B86B77]/20"
+                        >
+                          {colors.map((c) => (
+                            <option key={c.ar} value={c.ar}>
+                              {locale === "ar" ? c.ar : c.en}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown
+                          className="w-3.5 h-3.5 text-[#6B6560] pointer-events-none absolute end-2.5 top-1/2 -translate-y-1/2"
+                          aria-hidden="true"
+                        />
+                      </div>
+
+                      <div className="sm:col-span-4 relative">
+                        <select
+                          aria-label={locale === "ar" ? `مقاس القطعة ${idx + 1}` : `Piece ${idx + 1} size`}
+                          value={row.size}
+                          onChange={(e) => handlePackRowSizeChange(idx, e.target.value)}
+                          className="w-full appearance-none rounded-lg border border-[#E5D5CF] bg-white ps-3 pe-8 py-2 text-xs font-bold text-[#1C1917] focus:border-[#B86B77] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B86B77]/20"
+                        >
+                          {rowVariants.map((v) => (
+                            <option key={v.id} value={v.size} disabled={v.stock <= 0}>
+                              {v.size}
+                              {v.stock <= 0
+                                ? locale === "ar"
+                                  ? " (نفد)"
+                                  : " (Out)"
+                                : ` (${v.stock})`}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown
+                          className="w-3.5 h-3.5 text-[#6B6560] pointer-events-none absolute end-2.5 top-1/2 -translate-y-1/2"
+                          aria-hidden="true"
+                        />
+                      </div>
+                    </div>
                   );
                 })}
               </div>
+
+              {packStockError && (
+                <p
+                  role="alert"
+                  className="text-xs font-bold text-[#DC2626] bg-red-50 border border-red-200 rounded-xl px-3 py-2"
+                >
+                  {packStockError}
+                </p>
+              )}
             </div>
+          ) : (
+            <>
+              {/* Colors */}
+              {colors.length > 0 && (
+                <div className="space-y-2.5">
+                  <p className="text-sm font-bold text-[#1C1917]">
+                    {locale === "ar" ? "اللون:" : "Color:"}{" "}
+                    <span className="text-[#6B6560] font-semibold">
+                      {locale === "ar"
+                        ? selectedColor
+                        : colors.find((c) => c.ar === selectedColor)?.en || selectedColor}
+                    </span>
+                  </p>
+                  <div className="flex flex-wrap gap-2.5">
+                    {colors.map((c) => {
+                      const selected = c.ar === selectedColor;
+                      return (
+                        <button
+                          key={c.ar}
+                          type="button"
+                          onClick={() => handleSelectColor(c.ar)}
+                          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-full border text-xs font-bold transition-colors ${
+                            selected
+                              ? "border-[#18181B] bg-[#FAF6F4]"
+                              : "border-[#E5D5CF] bg-white hover:border-[#B86B77]"
+                          }`}
+                        >
+                          <span
+                            className="w-4 h-4 rounded-full border border-black/15"
+                            style={{ backgroundColor: c.hex }}
+                          />
+                          <span>{locale === "ar" ? c.ar : c.en}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Sizes */}
+              {availableSizesForColor.length > 0 && (
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm font-bold text-[#1C1917]">
+                      {locale === "ar" ? "المقاس:" : "Size:"}{" "}
+                      {activeVariant && (
+                        <span className={`text-xs font-semibold ms-2 ${activeVariant.stock > 0 ? "text-emerald-700" : "text-[#DC2626]"}`}>
+                          {activeVariant.stock > 0
+                            ? `${t.inStock} (${activeVariant.stock})`
+                            : t.outOfStock}
+                        </span>
+                      )}
+                    </p>
+                    {isClothingCategory && sizeGuideRows.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setSizeGuideOpen(true)}
+                        className="inline-flex items-center gap-1.5 text-xs font-bold text-[#B86B77] hover:underline"
+                      >
+                        <Ruler className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>{locale === "ar" ? "دليل المقاسات بالوزن" : "Size Guide by Weight"}</span>
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {availableSizesForColor.map((v) => {
+                      const selected = v.size === selectedSize;
+                      const disabled = v.stock <= 0;
+                      return (
+                        <button
+                          key={v.id}
+                          type="button"
+                          disabled={disabled}
+                          onClick={() => setSelectedSize(v.size)}
+                          className={`min-w-[54px] px-4 py-2.5 rounded-full border text-sm font-bold transition-colors ${
+                            selected
+                              ? "bg-[#18181B] text-white border-[#18181B]"
+                              : "bg-white text-[#1C1917] border-[#E5D5CF] hover:border-[#B86B77]"
+                          } ${disabled ? "opacity-40 line-through cursor-not-allowed" : ""}`}
+                        >
+                          {v.size}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </>
           )}
 
           {/* Quantity + Total */}
           <div className="flex flex-wrap items-center gap-4 pt-2">
-            <div className="inline-flex items-center rounded-full border border-[#E5D5CF] bg-[#FAF6F4]">
-              <button
-                type="button"
-                onClick={() => {
-                  const next = Math.max(1, quantity - 1);
-                  setQuantity(next);
-                  setSelectedPackQty(next);
-                }}
-                aria-label={locale === "ar" ? "إنقاص الكمية" : "Decrease quantity"}
-                className="p-3 hover:text-[#B86B77]"
-              >
-                <Minus className="w-4 h-4" aria-hidden="true" />
-              </button>
-              <span className="px-4 text-base font-extrabold tabular-nums">{quantity}</span>
-              <button
-                type="button"
-                onClick={() => {
-                  const next = Math.min(activeVariant?.stock || 50, quantity + 1);
-                  setQuantity(next);
-                  setSelectedPackQty(next);
-                }}
-                aria-label={locale === "ar" ? "زيادة الكمية" : "Increase quantity"}
-                className="p-3 hover:text-[#B86B77]"
-              >
-                <Plus className="w-4 h-4" aria-hidden="true" />
-              </button>
-            </div>
+            {!isMultiPackMode && (
+              <div className="inline-flex items-center rounded-full border border-[#E5D5CF] bg-[#FAF6F4]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = Math.max(1, quantity - 1);
+                    setQuantity(next);
+                  }}
+                  aria-label={locale === "ar" ? "إنقاص الكمية" : "Decrease quantity"}
+                  className="p-3 hover:text-[#B86B77]"
+                >
+                  <Minus className="w-4 h-4" aria-hidden="true" />
+                </button>
+                <span className="px-4 text-base font-extrabold tabular-nums">{quantity}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = Math.min(activeVariant?.stock || 50, quantity + 1);
+                    setQuantity(next);
+                  }}
+                  aria-label={locale === "ar" ? "زيادة الكمية" : "Increase quantity"}
+                  className="p-3 hover:text-[#B86B77]"
+                >
+                  <Plus className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
+            )}
 
             <div className="text-sm">
               <span className="text-[#6B6560]">{locale === "ar" ? "الإجمالي: " : "Total: "}</span>
@@ -418,17 +693,25 @@ export default function ProductDetailClient({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
             <button
               type="button"
-              disabled={isOutOfStock}
+              disabled={!canSubmit}
               onClick={() => doAdd(false)}
               className="inline-flex items-center justify-center gap-2 py-3.5 px-6 rounded-full bg-[#18181B] text-white text-sm font-bold hover:bg-[#B86B77] transition-colors disabled:opacity-45"
             >
               <ShoppingBag className="w-4 h-4" aria-hidden="true" />
-              <span>{isOutOfStock ? t.outOfStock : t.addToCart}</span>
+              <span>
+                {!canSubmit && !isMultiPackMode
+                  ? t.outOfStock
+                  : isMultiPackMode
+                    ? locale === "ar"
+                      ? "أضف العرض للسلة"
+                      : "Add Bundle to Cart"
+                    : t.addToCart}
+              </span>
             </button>
 
             <button
               type="button"
-              disabled={isOutOfStock}
+              disabled={!canSubmit}
               onClick={() => doAdd(true)}
               className="inline-flex items-center justify-center gap-2 py-3.5 px-6 rounded-full bg-[#B86B77] text-white text-sm font-bold hover:bg-[#9B5460] transition-colors disabled:opacity-45"
             >
@@ -456,7 +739,7 @@ export default function ProductDetailClient({
             </div>
             <div className="flex items-center gap-2">
               <Truck className="w-4 h-4 text-[#B86B77] shrink-0" aria-hidden="true" />
-              <span>{locale === "ar" ? "شحن سريع لجميع الـ 27 محافظة" : "Fast shipping across 27 governorates"}</span>
+              <span>{locale === "ar" ? "شحن لجميع محافظات مصر" : "Shipping across Egypt"}</span>
             </div>
           </div>
 

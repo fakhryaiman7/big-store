@@ -124,7 +124,7 @@ async function main() {
     });
   }
 
-  // 3. Categories (4 categories; Cosmetics isComingSoon: true)
+  // 3. Categories (4 categories; Cosmetics live)
   const catData = [
     {
       slug: "mens-warmers",
@@ -160,7 +160,7 @@ async function main() {
       imageUrl: "/seed/cat-cosmetics.webp",
       sortOrder: 4,
       isVisible: true,
-      isComingSoon: true,
+      isComingSoon: false,
     },
   ];
 

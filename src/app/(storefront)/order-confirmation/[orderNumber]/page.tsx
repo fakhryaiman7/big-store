@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CheckCircle2, MessageCircle, Package } from "lucide-react";
+import { CheckCircle2, Package } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { requireUserRedirect } from "@/lib/auth";
 import { getSiteSettings } from "@/lib/cms";
@@ -8,6 +8,7 @@ import { formatEgp, sanitizeSafeHref } from "@/lib/format";
 import { getLocale } from "@/lib/i18n";
 import { PUBLIC_ORDER_ITEM_SELECT } from "@/lib/public-selects";
 import PurchasePixelEvent from "@/components/storefront/PurchasePixelEvent";
+import OrderConfirmationMessengerButton from "@/components/storefront/OrderConfirmationMessengerButton";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +34,20 @@ export default async function OrderConfirmationPage({
 
   const safeMessengerUrl = sanitizeSafeHref(settings.contact.messengerUrl, "");
   const hasMessenger = Boolean(safeMessengerUrl && /^https?:\/\//.test(safeMessengerUrl));
+
+  const orderSummaryLines = [
+    "تأكيد طلب من BIG STORE",
+    `رقم الطلب: #${order.orderNumber}`,
+    `الاسم: ${order.recipientName}`,
+    `الموبايل: ${order.recipientPhone}`,
+    `المحافظة: ${order.governorateNameAr}`,
+    "المنتجات:",
+    ...order.items.map(
+      (item) => `- ${item.quantity}× ${item.titleAr} (${item.size} - ${item.colorNameAr})`
+    ),
+    `الإجمالي عند الاستلام: ${formatEgp(order.entryTotalMinor, "ar")}`,
+  ];
+  const orderSummaryText = orderSummaryLines.join("\n");
 
   return (
     <div className="max-w-2xl mx-auto px-4 sm:px-6 py-16 lg:py-20">
@@ -90,15 +105,11 @@ export default async function OrderConfirmationPage({
 
         <div className="flex flex-wrap gap-3 justify-center pt-2">
           {hasMessenger && (
-            <a
-              href={safeMessengerUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-full border border-[#18181B] text-[#18181B] text-sm font-bold hover:bg-[#18181B] hover:text-white transition-colors duration-200"
-            >
-              <MessageCircle className="w-4 h-4" aria-hidden="true" />
-              <span>{locale === "ar" ? "تواصل معنا على ماسنجر" : "Message Us on Messenger"}</span>
-            </a>
+            <OrderConfirmationMessengerButton
+              messengerUrl={safeMessengerUrl}
+              orderSummaryText={orderSummaryText}
+              locale={locale}
+            />
           )}
           <Link
             href="/account"
