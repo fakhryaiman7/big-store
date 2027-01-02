@@ -12,7 +12,7 @@ const TABS: Array<{ id: TabId; label: string }> = [
   { id: "announcement", label: "الشريط العلوي" },
   { id: "hero", label: "الهيرو الرئيسي" },
   { id: "promoBanner", label: "البانر الأوسط" },
-  { id: "contact", label: "التواصل" },
+  { id: "contact", label: "التواصل والتسويق" },
   { id: "policies", label: "السياسات والفوتر" },
   { id: "invoice", label: "إعدادات الفواتير" },
 ];
@@ -187,23 +187,38 @@ export default function CmsEditorClient({ initial }: { initial: AllSiteSettings 
         )}
 
         {tab === "contact" && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {field(
-              "ct-messenger",
-              "رابط ماسنجر (Messenger URL)",
-              settings.contact.messengerUrl,
-              (v) => setSettings((s) => ({ ...s, contact: { ...s.contact, messengerUrl: v } })),
-              false,
-              "ltr"
-            )}
-            {field(
-              "ct-fb",
-              "رابط صفحة فيسبوك (Facebook Page URL)",
-              settings.contact.facebookUrl,
-              (v) => setSettings((s) => ({ ...s, contact: { ...s.contact, facebookUrl: v } })),
-              false,
-              "ltr"
-            )}
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {field(
+                "ct-messenger",
+                "رابط ماسنجر (Messenger URL)",
+                settings.contact.messengerUrl,
+                (v) => setSettings((s) => ({ ...s, contact: { ...s.contact, messengerUrl: v } })),
+                false,
+                "ltr"
+              )}
+              {field(
+                "ct-fb",
+                "رابط صفحة فيسبوك (Facebook Page URL)",
+                settings.contact.facebookUrl,
+                (v) => setSettings((s) => ({ ...s, contact: { ...s.contact, facebookUrl: v } })),
+                false,
+                "ltr"
+              )}
+            </div>
+            <div className="pt-3 border-t border-slate-200 max-w-md">
+              {field(
+                "ct-pixel",
+                "معرّف بيكسل ميتا (Meta Pixel ID)",
+                settings.contact.metaPixelId,
+                (v) => setSettings((s) => ({ ...s, contact: { ...s.contact, metaPixelId: v.replace(/[^\d]/g, "") } })),
+                false,
+                "ltr"
+              )}
+              <p className="text-[11px] text-slate-500 mt-1">
+                أرقام فقط — يتم تفعيل البيكسل تلقائياً على صفحات المتجر فقط (لا يعمل أبداً داخل لوحة الإدارة).
+              </p>
+            </div>
           </div>
         )}
 

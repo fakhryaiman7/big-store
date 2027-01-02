@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useState, useCallback, useMemo } from "react";
 import { calculateProductPackTotal, type PackTierInput } from "@/lib/pricing";
+import { trackMetaEvent } from "@/lib/meta-pixel";
 
 export interface CartItem {
   key: string; // productId::variantId
@@ -71,6 +72,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const closeCart = useCallback(() => setIsOpen(false), []);
 
   const addItem = useCallback((incoming: Omit<CartItem, "key">) => {
+    trackMetaEvent("AddToCart", {
+      content_ids: [incoming.productId],
+      content_name: incoming.titleEn || incoming.titleAr,
+      content_type: "product",
+      value: Number(((incoming.unitPriceMinor * incoming.quantity) / 100).toFixed(2)),
+      currency: "EGP",
+      num_items: incoming.quantity,
+    });
     const key = `${incoming.productId}::${incoming.variantId ?? "base"}`;
     setItems((prev) => {
       const existing = prev.find((i) => i.key === key);

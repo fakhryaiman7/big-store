@@ -7,6 +7,7 @@ const patchSchema = z.object({
   merchantCode: z.string().trim().max(50).optional().nullable(),
   waybillNumber: z.string().trim().max(50).optional().nullable(),
   pickupReceiptNumber: z.string().trim().max(50).optional().nullable(),
+  orderSource: z.enum(["WEBSITE", "MESSENGER", "FACEBOOK", "PHONE"]).optional(),
   shippingPayer: z.enum(["RECIPIENT", "SENDER"]).optional(),
   shipmentStatus: z
     .enum([

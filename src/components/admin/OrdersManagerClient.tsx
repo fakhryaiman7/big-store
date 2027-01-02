@@ -1,21 +1,30 @@
 "use client";
 
 import { useState } from "react";
-import { Search, Download, X, Save } from "lucide-react";
+import { Search, Download, X, Save, Plus } from "lucide-react";
 import {
+  ALL_ORDER_SOURCES,
   ALL_SHIPMENT_STATUSES,
   formatDateDDMMYYYY,
   formatEgp,
   formatInvoiceAmount,
+  ORDER_SOURCE_COLORS,
+  ORDER_SOURCE_LABELS_AR,
   SHIPMENT_STATUS_COLORS,
   SHIPMENT_STATUS_LABELS_AR,
   SHIPPING_PAYER_LABELS_AR,
 } from "@/lib/format";
-import type { ShipmentStatus, ShippingPayer } from "@prisma/client";
+import type { OrderSource, ShipmentStatus, ShippingPayer } from "@prisma/client";
+import ManualOrderDrawer, {
+  type ManualOrderGovernorate,
+  type ManualOrderProduct,
+  type ReturningCustomerHint,
+} from "./ManualOrderDrawer";
 
 interface OrderRow {
   id: string;
   orderNumber: string;
+  orderSource: OrderSource;
   merchantCode: string | null;
   waybillNumber: string | null;
   pickupReceiptNumber: string | null;
@@ -48,10 +57,23 @@ interface OrderRow {
   }>;
 }
 
-export default function OrdersManagerClient({ initialOrders }: { initialOrders: OrderRow[] }) {
+export default function OrdersManagerClient({
+  initialOrders,
+  products: initialProducts,
+  governorates,
+  customers,
+}: {
+  initialOrders: OrderRow[];
+  products: ManualOrderProduct[];
+  governorates: ManualOrderGovernorate[];
+  customers: ReturningCustomerHint[];
+}) {
   const [orders, setOrders] = useState(initialOrders);
+  const [products, setProducts] = useState(initialProducts);
   const [q, setQ] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("");
+  const [sourceFilter, setSourceFilter] = useState<string>("");
+  const [manualOpen, setManualOpen] = useState(false);
   const [activeOrder, setActiveOrder] = useState<OrderRow | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -111,6 +133,7 @@ export default function OrdersManagerClient({ initialOrders }: { initialOrders: 
 
   const filtered = orders.filter((o) => {
     if (statusFilter && o.shipmentStatus !== statusFilter) return false;
+    if (sourceFilter && o.orderSource !== sourceFilter) return false;
     if (q) {
       const s = q.toLowerCase();
       return (
@@ -150,15 +173,37 @@ export default function OrdersManagerClient({ initialOrders }: { initialOrders: 
               <option key={st} value={st}>{SHIPMENT_STATUS_LABELS_AR[st]}</option>
             ))}
           </select>
+
+          <select
+            value={sourceFilter}
+            onChange={(e) => setSourceFilter(e.target.value)}
+            aria-label="تصفية بمصدر الطلب"
+            className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold"
+          >
+            <option value="">كل المصادر</option>
+            {ALL_ORDER_SOURCES.map((src) => (
+              <option key={src} value={src}>{ORDER_SOURCE_LABELS_AR[src]}</option>
+            ))}
+          </select>
         </div>
 
-        <a
-          href="/api/admin/orders/export"
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-800 hover:bg-slate-50"
-        >
-          <Download className="w-4 h-4" aria-hidden="true" />
-          <span>تصدير CSV</span>
-        </a>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setManualOpen(true)}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#111827] text-white text-sm font-bold hover:bg-[#B86B77] transition-colors"
+          >
+            <Plus className="w-4 h-4" aria-hidden="true" />
+            <span>+ إضافة طلب جديد (ماسنجر / يدوي)</span>
+          </button>
+          <a
+            href="/api/admin/orders/export"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-800 hover:bg-slate-50"
+          >
+            <Download className="w-4 h-4" aria-hidden="true" />
+            <span>تصدير CSV</span>
+          </a>
+        </div>
       </div>
 
       <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
@@ -167,6 +212,7 @@ export default function OrdersManagerClient({ initialOrders }: { initialOrders: 
             <thead className="bg-slate-900 text-white text-xs">
               <tr>
                 <th className="py-3 px-3 text-start font-bold">رقم الطلب / البوليصة</th>
+                <th className="py-3 px-3 text-start font-bold">المصدر</th>
                 <th className="py-3 px-3 text-start font-bold">التاريخ</th>
                 <th className="py-3 px-3 text-start font-bold">المستلم</th>
                 <th className="py-3 px-3 text-start font-bold">العنوان</th>
@@ -181,6 +227,11 @@ export default function OrdersManagerClient({ initialOrders }: { initialOrders: 
                   <td className="py-3 px-3 tabular-nums">
                     <p className="font-extrabold text-slate-900">#{o.orderNumber}</p>
                     <p className="text-xs text-slate-500">بوليصة: {o.waybillNumber || "—"}</p>
+                  </td>
+                  <td className="py-3 px-3">
+                    <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${ORDER_SOURCE_COLORS[o.orderSource]}`}>
+                      {ORDER_SOURCE_LABELS_AR[o.orderSource]}
+                    </span>
                   </td>
                   <td className="py-3 px-3 text-xs text-slate-600 tabular-nums">{formatDateDDMMYYYY(o.createdAt)}</td>
                   <td className="py-3 px-3">
@@ -220,7 +271,12 @@ export default function OrdersManagerClient({ initialOrders }: { initialOrders: 
           <div className="relative z-10 w-full max-w-xl bg-white h-full shadow-2xl flex flex-col overscroll-contain">
             <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200">
               <div>
-                <h2 className="text-lg font-extrabold text-slate-900 tabular-nums">تفاصيل الشحنة #{activeOrder.orderNumber}</h2>
+                <div className="flex items-center gap-2">
+                  <h2 className="text-lg font-extrabold text-slate-900 tabular-nums">تفاصيل الشحنة #{activeOrder.orderNumber}</h2>
+                  <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold border ${ORDER_SOURCE_COLORS[activeOrder.orderSource]}`}>
+                    {ORDER_SOURCE_LABELS_AR[activeOrder.orderSource]}
+                  </span>
+                </div>
                 <p className="text-xs text-slate-500">{activeOrder.recipientName} — {activeOrder.recipientPhone}</p>
               </div>
               <button type="button" onClick={() => setActiveOrder(null)} aria-label="إغلاق" className="p-2 rounded-lg hover:bg-slate-100">
@@ -392,6 +448,29 @@ export default function OrdersManagerClient({ initialOrders }: { initialOrders: 
           </div>
         </div>
       )}
+
+      <ManualOrderDrawer
+        open={manualOpen}
+        onClose={() => setManualOpen(false)}
+        products={products}
+        governorates={governorates}
+        customers={customers}
+        onCreated={(newOrder, decremented) => {
+          setOrders((prev) => [{ ...newOrder, createdAt: newOrder.createdAt }, ...prev]);
+          if (decremented.length > 0) {
+            const decMap = new Map<string, number>();
+            for (const d of decremented) decMap.set(d.variantId, (decMap.get(d.variantId) ?? 0) + d.qty);
+            setProducts((prev) =>
+              prev.map((p) => ({
+                ...p,
+                variants: p.variants.map((v) =>
+                  decMap.has(v.id) ? { ...v, stock: Math.max(0, v.stock - decMap.get(v.id)!) } : v
+                ),
+              }))
+            );
+          }
+        }}
+      />
     </div>
   );
 }

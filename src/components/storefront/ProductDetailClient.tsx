@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import {
   ShoppingBag,
@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { calcDiscountPercent, formatEgp, sanitizeSafeHref, type Locale } from "@/lib/format";
 import { calculateProductPackTotal, type PackTierInput } from "@/lib/pricing";
+import { trackMetaEvent } from "@/lib/meta-pixel";
 import { UI_DICT } from "@/lib/dict";
 import { useCart } from "./CartContext";
 
@@ -59,6 +60,16 @@ export default function ProductDetailClient({ product, locale, messengerUrl }: P
   const t = UI_DICT[locale];
 
   const [activeImageIdx, setActiveImageIdx] = useState(0);
+
+  useEffect(() => {
+    trackMetaEvent("ViewContent", {
+      content_ids: [product.id],
+      content_name: product.titleEn || product.titleAr,
+      content_type: "product",
+      value: Number((product.priceMinor / 100).toFixed(2)),
+      currency: "EGP",
+    });
+  }, [product.id, product.titleAr, product.titleEn, product.priceMinor]);
   const colors = useMemo(() => {
     const map = new Map<string, { ar: string; en: string; hex: string }>();
     for (const v of product.variants) {

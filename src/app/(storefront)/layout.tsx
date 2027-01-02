@@ -2,6 +2,7 @@ import { CartProvider } from "@/components/storefront/CartContext";
 import StorefrontHeader from "@/components/storefront/StorefrontHeader";
 import CartDrawer from "@/components/storefront/CartDrawer";
 import StorefrontFooter from "@/components/storefront/StorefrontFooter";
+import MetaPixel from "@/components/storefront/MetaPixel";
 import { getLocale } from "@/lib/i18n";
 import { getSiteSettings } from "@/lib/cms";
 import { getCurrentSession } from "@/lib/auth";
@@ -39,6 +40,7 @@ export default async function StorefrontLayout({
         </main>
         <StorefrontFooter locale={locale} settings={settings} />
         <CartDrawer locale={locale} />
+        <MetaPixel pixelId={settings.contact.metaPixelId} />
       </div>
     </CartProvider>
   );

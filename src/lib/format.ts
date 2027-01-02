@@ -1,4 +1,4 @@
-import type { ShipmentStatus, ShippingPayer } from "@prisma/client";
+import type { AdPlatform, OrderSource, ShipmentStatus, ShippingPayer } from "@prisma/client";
 
 export type Locale = "ar" | "en";
 
@@ -50,6 +50,36 @@ export const ALL_SHIPMENT_STATUSES: ShipmentStatus[] = [
   "RETURNED_TO_SENDER",
   "CANCELLED",
 ];
+
+export const ALL_ORDER_SOURCES: OrderSource[] = ["WEBSITE", "MESSENGER", "FACEBOOK", "PHONE"];
+
+export const ORDER_SOURCE_LABELS_AR: Record<OrderSource, string> = {
+  WEBSITE: "الموقع",
+  MESSENGER: "ماسنجر",
+  FACEBOOK: "فيسبوك",
+  PHONE: "تليفون",
+};
+
+export const ORDER_SOURCE_COLORS: Record<OrderSource, string> = {
+  WEBSITE: "bg-stone-100 text-stone-800 border-stone-300",
+  MESSENGER: "bg-[#FDF3EE] text-[#B86B77] border-[#E8C8CE]",
+  FACEBOOK: "bg-blue-50 text-blue-800 border-blue-200",
+  PHONE: "bg-emerald-50 text-emerald-800 border-emerald-200",
+};
+
+export const ALL_AD_PLATFORMS: AdPlatform[] = [
+  "FACEBOOK_ADS",
+  "INSTAGRAM_ADS",
+  "TIKTOK_ADS",
+  "OTHER",
+];
+
+export const AD_PLATFORM_LABELS_AR: Record<AdPlatform, string> = {
+  FACEBOOK_ADS: "إعلانات فيسبوك",
+  INSTAGRAM_ADS: "إعلانات إنستجرام",
+  TIKTOK_ADS: "إعلانات تيك توك",
+  OTHER: "منصة أخرى",
+};
 
 export function formatEgp(minor: number, locale: Locale = "ar"): string {
   const amount = minor / 100;

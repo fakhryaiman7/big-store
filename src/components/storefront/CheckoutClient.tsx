@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ShieldCheck, Tag, Truck, CheckCircle2 } from "lucide-react";
 import { useCart } from "./CartContext";
 import { formatEgp, type Locale } from "@/lib/format";
+import { trackMetaEvent } from "@/lib/meta-pixel";
 
 interface GovItem {
   id: string;
@@ -67,6 +68,17 @@ export default function CheckoutClient({
   const shippingFeeMinor = selectedGov?.shippingFeeMinor ?? 0;
   const discountMinor = appliedCoupon?.discountMinor ?? 0;
   const grandTotalMinor = Math.max(0, subtotalMinor - discountMinor) + shippingFeeMinor;
+
+  const checkoutTrackedRef = useRef(false);
+  useEffect(() => {
+    if (checkoutTrackedRef.current || items.length === 0) return;
+    checkoutTrackedRef.current = true;
+    trackMetaEvent("InitiateCheckout", {
+      value: Number((subtotalMinor / 100).toFixed(2)),
+      currency: "EGP",
+      num_items: items.reduce((acc, i) => acc + i.quantity, 0),
+    });
+  }, [items, subtotalMinor]);
 
   async function applyCoupon() {
     if (!couponInput.trim()) return;

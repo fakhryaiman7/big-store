@@ -7,6 +7,7 @@ import { getSiteSettings } from "@/lib/cms";
 import { formatEgp, sanitizeSafeHref } from "@/lib/format";
 import { getLocale } from "@/lib/i18n";
 import { PUBLIC_ORDER_ITEM_SELECT } from "@/lib/public-selects";
+import PurchasePixelEvent from "@/components/storefront/PurchasePixelEvent";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +36,11 @@ export default async function OrderConfirmationPage({
 
   return (
     <div className="max-w-2xl mx-auto px-4 sm:px-6 py-16 lg:py-20">
+      <PurchasePixelEvent
+        orderNumber={order.orderNumber}
+        valueEgp={order.entryTotalMinor / 100}
+        numItems={order.items.reduce((acc, it) => acc + it.quantity, 0)}
+      />
       <div className="rounded-2xl bg-white border border-[#F0E6E2] p-6 sm:p-8 text-center shadow-sm space-y-5">
         <div className="w-16 h-16 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
           <CheckCircle2 className="w-9 h-9" aria-hidden="true" />

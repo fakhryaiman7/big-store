@@ -53,6 +53,18 @@ export async function PUT(req: Request) {
   const section = parsed.data.section as keyof AllSiteSettings;
   const meta = SETTING_KEY_META[section];
   const sanitized = sanitizeCmsUrls(parsed.data.value);
+  if (section === "contact") {
+    const rawPixel = typeof sanitized.metaPixelId === "string" ? sanitized.metaPixelId.trim() : "";
+    if (rawPixel && !/^\d{5,25}$/.test(rawPixel)) {
+      return NextResponse.json(
+        { error: "معرّف Meta Pixel يجب أن يتكون من أرقام فقط (5 إلى 25 رقماً)" },
+        { status: 400 }
+      );
+    }
+    if ("metaPixelId" in sanitized) {
+      sanitized.metaPixelId = rawPixel;
+    }
+  }
   const valueToSave =
     section === "contact"
       ? Object.fromEntries(

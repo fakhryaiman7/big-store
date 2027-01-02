@@ -1,4 +1,5 @@
 import { prisma } from "./prisma";
+import type { OrderSource } from "@prisma/client";
 
 export type ProfitDateRange = "today" | "7d" | "month" | "all" | "custom";
 
@@ -14,19 +15,38 @@ export interface ProductProfitRow {
   marginPct: number;
 }
 
+export interface ChannelBreakdownRow {
+  source: OrderSource;
+  ordersCount: number;
+  deliveredOrdersCount: number;
+  deliveredRevenueMinor: number;
+  cogsMinor: number;
+  netProfitMinor: number;
+}
+
 export interface ProfitReport {
   range: ProfitDateRange;
   from: string | null;
   to: string | null;
+  totalOrdersCount: number;
   deliveredOrdersCount: number;
   returnedOrdersCount: number;
   deliveredRevenueMinor: number;
   cogsMinor: number;
   returnShippingLossMinor: number;
+  operatingProfitBeforeAdsMinor: number;
+  totalAdSpendMinor: number;
+  cpaMinor: number | null;
+  roas: number | null;
+  finalNetProfitMinor: number;
+  finalNetMarginPct: number;
   netProfitMinor: number;
   netMarginPct: number;
+  channels: ChannelBreakdownRow[];
   products: ProductProfitRow[];
 }
+
+const CHANNEL_ORDER: OrderSource[] = ["WEBSITE", "MESSENGER", "FACEBOOK", "PHONE"];
 
 export function normalizeProfitRange(value: string | null | undefined): ProfitDateRange {
   if (value === "today" || value === "7d" || value === "month" || value === "custom") {
@@ -103,38 +123,67 @@ export async function getProfitReport({
           },
         }
       : {};
+  const spendDateFilter =
+    bounds.gte || bounds.lte
+      ? {
+          spendDate: {
+            ...(bounds.gte ? { gte: bounds.gte } : {}),
+            ...(bounds.lte ? { lte: bounds.lte } : {}),
+          },
+        }
+      : {};
 
-  const orders = await prisma.order.findMany({
-    where: {
-      ...createdAtFilter,
-      shipmentStatus: { in: ["DELIVERED", "RETURNED", "RETURNED_TO_SENDER"] },
-    },
-    select: {
-      id: true,
-      shipmentStatus: true,
-      subtotalMinor: true,
-      discountMinor: true,
-      shippingFeeMinor: true,
-      collectedTotalMinor: true,
-      createdAt: true,
-      items: {
-        select: {
-          productId: true,
-          titleAr: true,
-          titleEn: true,
-          quantity: true,
-          lineTotalMinor: true,
-          unitCostMinor: true,
+  const [orders, adSpends] = await Promise.all([
+    prisma.order.findMany({
+      where: {
+        ...createdAtFilter,
+        shipmentStatus: { not: "CANCELLED" },
+      },
+      select: {
+        id: true,
+        orderSource: true,
+        shipmentStatus: true,
+        subtotalMinor: true,
+        discountMinor: true,
+        shippingFeeMinor: true,
+        collectedTotalMinor: true,
+        createdAt: true,
+        items: {
+          select: {
+            productId: true,
+            titleAr: true,
+            titleEn: true,
+            quantity: true,
+            lineTotalMinor: true,
+            unitCostMinor: true,
+          },
         },
       },
-    },
-  });
+    }),
+    prisma.adSpend.findMany({
+      where: spendDateFilter,
+      select: { amountMinor: true },
+    }),
+  ]);
 
+  const totalOrdersCount = orders.length;
   let deliveredOrdersCount = 0;
   let returnedOrdersCount = 0;
   let deliveredRevenueMinor = 0;
   let cogsMinor = 0;
   let returnShippingLossMinor = 0;
+
+  const channelMap = new Map<OrderSource, ChannelBreakdownRow>();
+  for (const src of CHANNEL_ORDER) {
+    channelMap.set(src, {
+      source: src,
+      ordersCount: 0,
+      deliveredOrdersCount: 0,
+      deliveredRevenueMinor: 0,
+      cogsMinor: 0,
+      netProfitMinor: 0,
+    });
+  }
 
   const productMap = new Map<
     string,
@@ -150,18 +199,26 @@ export async function getProfitReport({
   >();
 
   for (const o of orders) {
+    const ch = channelMap.get(o.orderSource) ?? channelMap.get("WEBSITE")!;
+    ch.ordersCount += 1;
+
     if (o.shipmentStatus === "DELIVERED") {
       deliveredOrdersCount += 1;
+      ch.deliveredOrdersCount += 1;
+
       const orderRevenue = Math.max(0, o.subtotalMinor - o.discountMinor);
       deliveredRevenueMinor += orderRevenue;
+      ch.deliveredRevenueMinor += orderRevenue;
 
       const sumLineTotals = o.items.reduce((acc, it) => acc + it.lineTotalMinor, 0);
       let allocatedRemaining = orderRevenue;
+      let orderCogs = 0;
 
       for (let i = 0; i < o.items.length; i++) {
         const it = o.items[i];
         const itemCogs = it.unitCostMinor * it.quantity;
         cogsMinor += itemCogs;
+        orderCogs += itemCogs;
 
         let itemRevenue = it.lineTotalMinor;
         if (i === o.items.length - 1) {
@@ -191,20 +248,36 @@ export async function getProfitReport({
           });
         }
       }
+
+      ch.cogsMinor += orderCogs;
+      ch.netProfitMinor += orderRevenue - orderCogs;
     } else if (
       (o.shipmentStatus === "RETURNED" || o.shipmentStatus === "RETURNED_TO_SENDER") &&
       o.collectedTotalMinor === 0
     ) {
       returnedOrdersCount += 1;
       returnShippingLossMinor += o.shippingFeeMinor;
+      ch.netProfitMinor -= o.shippingFeeMinor;
     }
   }
 
-  const netProfitMinor = deliveredRevenueMinor - cogsMinor - returnShippingLossMinor;
-  const netMarginPct =
+  const totalAdSpendMinor = adSpends.reduce((acc, s) => acc + s.amountMinor, 0);
+  const operatingProfitBeforeAdsMinor =
+    deliveredRevenueMinor - cogsMinor - returnShippingLossMinor;
+  const finalNetProfitMinor = operatingProfitBeforeAdsMinor - totalAdSpendMinor;
+  const finalNetMarginPct =
     deliveredRevenueMinor > 0
-      ? Number(((netProfitMinor / deliveredRevenueMinor) * 100).toFixed(1))
+      ? Number(((finalNetProfitMinor / deliveredRevenueMinor) * 100).toFixed(1))
       : 0;
+
+  const cpaMinor =
+    totalOrdersCount > 0 && totalAdSpendMinor > 0
+      ? Math.round(totalAdSpendMinor / totalOrdersCount)
+      : null;
+  const roas =
+    totalAdSpendMinor > 0
+      ? Number((deliveredRevenueMinor / totalAdSpendMinor).toFixed(2))
+      : null;
 
   const products: ProductProfitRow[] = Array.from(productMap.values())
     .map((p) => {
@@ -221,13 +294,21 @@ export async function getProfitReport({
     range,
     from: bounds.fromLabel,
     to: bounds.toLabel,
+    totalOrdersCount,
     deliveredOrdersCount,
     returnedOrdersCount,
     deliveredRevenueMinor,
     cogsMinor,
     returnShippingLossMinor,
-    netProfitMinor,
-    netMarginPct,
+    operatingProfitBeforeAdsMinor,
+    totalAdSpendMinor,
+    cpaMinor,
+    roas,
+    finalNetProfitMinor,
+    finalNetMarginPct,
+    netProfitMinor: finalNetProfitMinor,
+    netMarginPct: finalNetMarginPct,
+    channels: CHANNEL_ORDER.map((s) => channelMap.get(s)!),
     products,
   };
 }

@@ -1,10 +1,24 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import Link from "next/link";
-import { TrendingUp, PackageCheck, RotateCcw, Wallet, ArrowLeft } from "lucide-react";
-import { formatEgp } from "@/lib/format";
+import {
+  TrendingUp,
+  PackageCheck,
+  RotateCcw,
+  Wallet,
+  ArrowLeft,
+  Megaphone,
+  Target,
+  Gauge,
+} from "lucide-react";
+import {
+  formatEgp,
+  ORDER_SOURCE_COLORS,
+  ORDER_SOURCE_LABELS_AR,
+} from "@/lib/format";
 import type { ProfitDateRange, ProfitReport } from "@/lib/profit";
+import AdSpendManagerClient, { type AdSpendItem } from "./AdSpendManagerClient";
 
 const RANGE_OPTIONS: Array<{ id: ProfitDateRange; label: string }> = [
   { id: "today", label: "اليوم" },
@@ -17,9 +31,13 @@ const RANGE_OPTIONS: Array<{ id: ProfitDateRange; label: string }> = [
 export default function ProfitAnalyticsClient({
   initialReport,
   showFullPageLink = false,
+  initialAdSpends,
+  showAdSpendManager = false,
 }: {
   initialReport: ProfitReport;
   showFullPageLink?: boolean;
+  initialAdSpends?: AdSpendItem[];
+  showAdSpendManager?: boolean;
 }) {
   const [report, setReport] = useState<ProfitReport>(initialReport);
   const [range, setRange] = useState<ProfitDateRange>(initialReport.range);
@@ -27,23 +45,26 @@ export default function ProfitAnalyticsClient({
   const [customTo, setCustomTo] = useState(initialReport.to ?? "");
   const [loading, setLoading] = useState(false);
 
-  async function fetchReport(nextRange: ProfitDateRange, fromVal?: string, toVal?: string) {
-    setLoading(true);
-    try {
-      const qs = new URLSearchParams({ range: nextRange });
-      if (nextRange === "custom") {
-        if (fromVal) qs.set("from", fromVal);
-        if (toVal) qs.set("to", toVal);
+  const fetchReport = useCallback(
+    async (nextRange: ProfitDateRange, fromVal?: string, toVal?: string) => {
+      setLoading(true);
+      try {
+        const qs = new URLSearchParams({ range: nextRange });
+        if (nextRange === "custom") {
+          if (fromVal) qs.set("from", fromVal);
+          if (toVal) qs.set("to", toVal);
+        }
+        const res = await fetch(`/api/admin/profit?${qs.toString()}`);
+        if (res.ok) {
+          const data = await res.json();
+          setReport(data.report);
+        }
+      } finally {
+        setLoading(false);
       }
-      const res = await fetch(`/api/admin/profit?${qs.toString()}`);
-      if (res.ok) {
-        const data = await res.json();
-        setReport(data.report);
-      }
-    } finally {
-      setLoading(false);
-    }
-  }
+    },
+    []
+  );
 
   function handleRangeClick(nextRange: ProfitDateRange) {
     setRange(nextRange);
@@ -52,17 +73,17 @@ export default function ProfitAnalyticsClient({
     }
   }
 
-  const netPositive = report.netProfitMinor >= 0;
+  const netPositive = report.finalNetProfitMinor >= 0;
 
   return (
     <section className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base sm:text-lg font-extrabold text-slate-900">
-            تحليل صافي الربح وتكلفة البضاعة (خاص بالإدارة)
+            تحليل صافي الربح ومصاريف الإعلانات (خاص بالإدارة)
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            الحسابات تعتمد على الطلبات المُسلّمة فقط ({report.deliveredOrdersCount} طلب) وخصم خسارة شحن المرتجعات غير المحصّلة ({report.returnedOrdersCount} طلب).
+            الطلبات المُسلّمة ({report.deliveredOrdersCount}) · المرتجعات غير المحصّلة ({report.returnedOrdersCount}) · إجمالي الطلبات غير الملغية ({report.totalOrdersCount}).
           </p>
         </div>
 
@@ -86,7 +107,7 @@ export default function ProfitAnalyticsClient({
               href="/admin/profit"
               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold text-[#B86B77] hover:underline"
             >
-              <span>تقرير الأرباح الكامل</span>
+              <span>تقرير الأرباح والإعلانات</span>
               <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
             </Link>
           )}
@@ -130,9 +151,9 @@ export default function ProfitAnalyticsClient({
         </div>
       )}
 
-      {/* 4 Financial KPI Cards */}
+      {/* Row 1: Revenue, COGS, Return Loss, Final Net Profit */}
       <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 ${loading ? "opacity-70" : ""}`}>
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex flex-col gap-2.5">
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex flex-col gap-2">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-slate-500">إجمالي المبيعات المُسلّمة</span>
             <span className="w-8 h-8 rounded-lg flex items-center justify-center bg-slate-100 text-slate-700">
@@ -143,11 +164,11 @@ export default function ProfitAnalyticsClient({
             {formatEgp(report.deliveredRevenueMinor, "ar")}
           </p>
           <p className="text-[11px] text-slate-500 tabular-nums">
-            بعد خصم الكوبونات · {report.deliveredOrdersCount} طلب مُسلّم
+            بعد الخصومات · {report.deliveredOrdersCount} طلب مُسلّم
           </p>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex flex-col gap-2.5">
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex flex-col gap-2">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-slate-500">إجمالي تكلفة البضاعة (COGS)</span>
             <span className="w-8 h-8 rounded-lg flex items-center justify-center bg-amber-50 text-amber-700">
@@ -160,7 +181,7 @@ export default function ProfitAnalyticsClient({
           <p className="text-[11px] text-slate-500">تكلفة الشراء الفعلية للقطع المُسلّمة</p>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex flex-col gap-2.5">
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex flex-col gap-2">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-slate-500">خسارة شحن المرتجعات</span>
             <span className="w-8 h-8 rounded-lg flex items-center justify-center bg-rose-50 text-rose-700">
@@ -175,9 +196,9 @@ export default function ProfitAnalyticsClient({
           </p>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex flex-col gap-2.5">
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex flex-col gap-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500">صافي الربح الحقيقي</span>
+            <span className="text-xs font-bold text-slate-500">صافي الربح النهائي في الجيب</span>
             <span
               className={`w-8 h-8 rounded-lg flex items-center justify-center ${
                 netPositive ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"
@@ -193,7 +214,7 @@ export default function ProfitAnalyticsClient({
               }`}
             >
               {netPositive ? "+" : ""}
-              {formatEgp(report.netProfitMinor, "ar")}
+              {formatEgp(report.finalNetProfitMinor, "ar")}
             </p>
             <span
               className={`px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums border ${
@@ -202,10 +223,71 @@ export default function ProfitAnalyticsClient({
                   : "bg-rose-50 border-rose-200 text-rose-700"
               }`}
             >
-              هامش {report.netMarginPct.toFixed(1)}%
+              هامش {report.finalNetMarginPct.toFixed(1)}%
             </span>
           </div>
-          <p className="text-[11px] text-slate-500">المبيعات المُسلّمة − التكلفة − شحن المرتجعات</p>
+          <p className="text-[11px] text-slate-500">المبيعات − التكلفة − المرتجعات − الإعلانات</p>
+        </div>
+      </div>
+
+      {/* Row 2: Ad Spend, CPA, ROAS */}
+      <div className={`grid grid-cols-1 sm:grid-cols-3 gap-4 ${loading ? "opacity-70" : ""}`}>
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-bold text-slate-500">إجمالي مصاريف الإعلانات (Ad Spend)</p>
+            <p className="text-lg font-extrabold text-slate-900 mt-1 tabular-nums">
+              {formatEgp(report.totalAdSpendMinor, "ar")}
+            </p>
+          </div>
+          <span className="w-9 h-9 rounded-xl flex items-center justify-center bg-[#FDF3EE] text-[#B86B77] shrink-0">
+            <Megaphone className="w-4 h-4" aria-hidden="true" />
+          </span>
+        </div>
+
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-bold text-slate-500">تكلفة الطلب الإعلانية (CPA)</p>
+            <p className="text-lg font-extrabold text-slate-900 mt-1 tabular-nums">
+              {report.cpaMinor !== null ? formatEgp(report.cpaMinor, "ar") : "—"}
+            </p>
+          </div>
+          <span className="w-9 h-9 rounded-xl flex items-center justify-center bg-slate-100 text-slate-700 shrink-0">
+            <Target className="w-4 h-4" aria-hidden="true" />
+          </span>
+        </div>
+
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-bold text-slate-500">العائد على الإعلان (ROAS)</p>
+            <p className="text-lg font-extrabold text-slate-900 mt-1 tabular-nums">
+              {report.roas !== null ? `${report.roas.toFixed(2)}x` : "—"}
+            </p>
+          </div>
+          <span className="w-9 h-9 rounded-xl flex items-center justify-center bg-emerald-50 text-emerald-700 shrink-0">
+            <Gauge className="w-4 h-4" aria-hidden="true" />
+          </span>
+        </div>
+      </div>
+
+      {/* Channel Breakdown */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
+        <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
+          توزيع الطلبات والمبيعات حسب المصدر
+        </h3>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {report.channels.map((ch) => (
+            <div key={ch.source} className="rounded-xl border border-slate-200 p-3.5 bg-slate-50/70 space-y-1.5">
+              <span className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold border ${ORDER_SOURCE_COLORS[ch.source]}`}>
+                {ORDER_SOURCE_LABELS_AR[ch.source]}
+              </span>
+              <p className="text-base font-extrabold text-slate-900 tabular-nums">
+                {formatEgp(ch.deliveredRevenueMinor, "ar")}
+              </p>
+              <p className="text-[11px] text-slate-500 tabular-nums">
+                {ch.ordersCount} طلب ({ch.deliveredOrdersCount} مُسلّم)
+              </p>
+            </div>
+          ))}
         </div>
       </div>
 
@@ -279,6 +361,14 @@ export default function ProfitAnalyticsClient({
           </table>
         </div>
       </div>
+
+      {/* Ad Spend Log Manager (shown on /admin/profit) */}
+      {showAdSpendManager && (
+        <AdSpendManagerClient
+          initialAdSpends={initialAdSpends ?? []}
+          onChanged={() => void fetchReport(range, customFrom, customTo)}
+        />
+      )}
     </section>
   );
 }

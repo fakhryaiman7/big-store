@@ -33,6 +33,20 @@ enum ShipmentStatus {
   CANCELLED
 }
 
+enum OrderSource {
+  WEBSITE
+  MESSENGER
+  FACEBOOK
+  PHONE
+}
+
+enum AdPlatform {
+  FACEBOOK_ADS
+  INSTAGRAM_ADS
+  TIKTOK_ADS
+  OTHER
+}
+
 enum SettingGroup {
   BRAND
   HERO
@@ -220,7 +234,8 @@ model Coupon {
 model Order {
   id                  String         @id @default(cuid())
   orderNumber         String         @unique
-  userId              String
+  userId              String?
+  orderSource         OrderSource    @default(WEBSITE)
   merchantCode        String?
   waybillNumber       String?
   pickupReceiptNumber String?
@@ -246,12 +261,13 @@ model Order {
   createdAt           DateTime       @default(now())
   updatedAt           DateTime       @updatedAt
 
-  user          User                 @relation(fields: [userId], references: [id])
+  user          User?                @relation(fields: [userId], references: [id], onDelete: SetNull)
   governorate   ShippingGovernorate? @relation(fields: [governorateId], references: [id])
   paymentRecord PaymentRecord?       @relation(fields: [paymentRecordId], references: [id], onDelete: SetNull)
   items         OrderItem[]
 
   @@index([userId])
+  @@index([orderSource])
   @@index([shipmentStatus])
   @@index([paymentRecordId])
   @@index([waybillNumber])
@@ -320,4 +336,17 @@ model RateLimitBucket {
   key     String   @id
   count   Int      @default(0)
   resetAt DateTime
+}
+
+model AdSpend {
+  id           String     @id @default(cuid())
+  spendDate    DateTime
+  platform     AdPlatform @default(FACEBOOK_ADS)
+  campaignName String?
+  amountMinor  Int
+  notes        String?
+  createdAt    DateTime   @default(now())
+
+  @@index([spendDate])
+  @@index([platform])
 }

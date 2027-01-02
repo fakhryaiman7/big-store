@@ -114,6 +114,7 @@ async function main() {
         "/api/admin/cms",
         "/api/admin/shipping",
         "/api/admin/profit",
+        "/api/admin/ad-spend",
       ];
       const fails: string[] = [];
       for (const ep of endpoints) {
@@ -129,6 +130,14 @@ async function main() {
         headers: { Cookie: regA.cookie },
       });
       if (custUpload.status !== 403) fails.push(`customer upload=${custUpload.status}`);
+
+      const unauthManualOrder = await fetch(`${BASE}/api/admin/orders`, { method: "POST" });
+      if (unauthManualOrder.status !== 401) fails.push(`unauth POST /api/admin/orders=${unauthManualOrder.status}`);
+      const custManualOrder = await fetch(`${BASE}/api/admin/orders`, {
+        method: "POST",
+        headers: { Cookie: regA.cookie },
+      });
+      if (custManualOrder.status !== 403) fails.push(`customer POST /api/admin/orders=${custManualOrder.status}`);
 
       const unauthAdminPage = await fetch(`${BASE}/admin`, { redirect: "manual" });
       if (
@@ -152,7 +161,7 @@ async function main() {
         "Access Control (RBAC)",
         fails.length === 0,
         fails.length === 0
-          ? "8 admin APIs return 401/403 and /admin redirects guests/customers to /admin/login"
+          ? "9 admin APIs + POST /api/admin/orders return 401/403 and /admin redirects guests/customers to /admin/login"
           : fails.join("; ")
       );
     }

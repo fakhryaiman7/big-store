@@ -76,6 +76,7 @@ export interface PromoBannerSettings {
 export interface ContactSettings {
   messengerUrl: string;
   facebookUrl: string;
+  metaPixelId: string;
   addressAr: string;
   addressEn: string;
   shippingPolicyAr: string;
@@ -198,6 +199,7 @@ export const DEFAULT_SITE_SETTINGS: AllSiteSettings = {
   contact: {
     messengerUrl: "https://m.me/61569628134296",
     facebookUrl: "https://www.facebook.com/profile.php?id=61569628134296",
+    metaPixelId: "",
     addressAr: "الشرقية — مصر · شحن لجميع المحافظات",
     addressEn: "Sharqia, Egypt · Nationwide Delivery",
     shippingPolicyAr:
@@ -235,6 +237,7 @@ export const SETTING_KEY_META: Record<keyof AllSiteSettings, { key: string; grou
 export const CONTACT_SETTING_KEYS: ReadonlyArray<keyof ContactSettings> = [
   "messengerUrl",
   "facebookUrl",
+  "metaPixelId",
   "addressAr",
   "addressEn",
   "shippingPolicyAr",
@@ -258,6 +261,7 @@ function mergeContactSection(defaults: ContactSettings, incoming: unknown): Cont
   return {
     messengerUrl: typeof obj.messengerUrl === "string" ? obj.messengerUrl : defaults.messengerUrl,
     facebookUrl: typeof obj.facebookUrl === "string" ? obj.facebookUrl : defaults.facebookUrl,
+    metaPixelId: typeof obj.metaPixelId === "string" ? obj.metaPixelId : defaults.metaPixelId,
     addressAr: typeof obj.addressAr === "string" ? obj.addressAr : defaults.addressAr,
     addressEn: typeof obj.addressEn === "string" ? obj.addressEn : defaults.addressEn,
     shippingPolicyAr: typeof obj.shippingPolicyAr === "string" ? obj.shippingPolicyAr : defaults.shippingPolicyAr,
