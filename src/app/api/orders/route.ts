@@ -10,7 +10,7 @@ import {
 } from "@/lib/pricing";
 import { getSiteSettings } from "@/lib/cms";
 import { PUBLIC_ORDER_SELECT } from "@/lib/public-selects";
-import { sendNewOrderTelegramAlert } from "@/lib/telegram";
+import { sendLowStockTelegramAlerts, sendNewOrderTelegramAlert, type StockTransitionInput } from "@/lib/telegram";
 
 const createOrderSchema = z.object({
   recipientName: z.string().trim().min(2, "الاسم مطلوب").max(100),
@@ -64,7 +64,7 @@ export async function POST(req: Request) {
   const settings = await getSiteSettings();
 
   try {
-    const order = await prisma.$transaction(async (tx) => {
+    const { order, stockTransitions } = await prisma.$transaction(async (tx) => {
       const gov = await tx.shippingGovernorate.findUnique({
         where: { id: data.governorateId },
       });
@@ -86,6 +86,7 @@ export async function POST(req: Request) {
 
       // Validate stock atomically per variant
       const qtyByProduct = new Map<string, number>();
+      const stockTransitionMap = new Map<string, StockTransitionInput>();
       const preparedLines: Array<{
         productId: string;
         variantId: string | null;
@@ -125,6 +126,21 @@ export async function POST(req: Request) {
               status: 409,
               message: `الكمية المطلوبة غير متوفرة حالياً من "${prod.titleAr}" (${chosenVariant.size} - ${chosenVariant.colorNameAr})`,
             };
+          }
+          const existingTrans = stockTransitionMap.get(chosenVariant.id);
+          if (existingTrans) {
+            existingTrans.newStock = Math.max(0, existingTrans.newStock - reqItem.quantity);
+          } else {
+            stockTransitionMap.set(chosenVariant.id, {
+              productId: prod.id,
+              productTitleAr: prod.titleAr,
+              variantId: chosenVariant.id,
+              sku: chosenVariant.sku,
+              size: chosenVariant.size,
+              colorNameAr: chosenVariant.colorNameAr,
+              previousStock: chosenVariant.stock,
+              newStock: Math.max(0, chosenVariant.stock - reqItem.quantity),
+            });
           }
         }
 
@@ -259,29 +275,35 @@ export async function POST(req: Request) {
         select: PUBLIC_ORDER_SELECT,
       });
 
-      return created;
+      return { order: created, stockTransitions: Array.from(stockTransitionMap.values()) };
     }, { maxWait: 10000, timeout: 20000 });
 
-    // Non-blocking Telegram alert (never delays or fails checkout)
+    // Non-blocking Telegram alerts (never delays or fails checkout)
     try {
       after(async () => {
-        await sendNewOrderTelegramAlert({
-          orderNumber: order.orderNumber,
-          recipientName: order.recipientName,
-          recipientPhone: order.recipientPhone,
-          governorateNameAr: order.governorateNameAr,
-          areaCity: order.areaCity,
-          addressLine: order.addressLine,
-          shippingFeeMinor: order.shippingFeeMinor,
-          entryTotalMinor: order.entryTotalMinor,
-          items: order.items.map((it) => ({
-            titleAr: it.titleAr,
-            size: it.size,
-            colorNameAr: it.colorNameAr,
-            quantity: it.quantity,
-            lineTotalMinor: it.lineTotalMinor,
-          })),
-        });
+        await Promise.all([
+          sendNewOrderTelegramAlert({
+            orderNumber: order.orderNumber,
+            recipientName: order.recipientName,
+            recipientPhone: order.recipientPhone,
+            governorateNameAr: order.governorateNameAr,
+            areaCity: order.areaCity,
+            addressLine: order.addressLine,
+            shippingFeeMinor: order.shippingFeeMinor,
+            entryTotalMinor: order.entryTotalMinor,
+            items: order.items.map((it) => ({
+              titleAr: it.titleAr,
+              size: it.size,
+              colorNameAr: it.colorNameAr,
+              quantity: it.quantity,
+              lineTotalMinor: it.lineTotalMinor,
+            })),
+          }),
+          sendLowStockTelegramAlerts({
+            orderNumber: order.orderNumber,
+            transitions: stockTransitions,
+          }),
+        ]);
       });
     } catch {
       void sendNewOrderTelegramAlert({
@@ -300,6 +322,10 @@ export async function POST(req: Request) {
           quantity: it.quantity,
           lineTotalMinor: it.lineTotalMinor,
         })),
+      });
+      void sendLowStockTelegramAlerts({
+        orderNumber: order.orderNumber,
+        transitions: stockTransitions,
       });
     }
 

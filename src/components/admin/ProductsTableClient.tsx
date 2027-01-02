@@ -22,9 +22,11 @@ interface ProductRow {
 export default function ProductsTableClient({
   initialProducts,
   categories,
+  lowStockThreshold = 4,
 }: {
   initialProducts: ProductRow[];
   categories: Array<{ id: string; nameAr: string }>;
+  lowStockThreshold?: number;
 }) {
   const [products, setProducts] = useState(initialProducts);
   const [q, setQ] = useState("");
@@ -114,6 +116,10 @@ export default function ProductsTableClient({
             <tbody className="divide-y divide-slate-100">
               {filtered.map((p) => {
                 const stock = p.variants.reduce((acc, v) => acc + v.stock, 0);
+                const outOfStockCount = p.variants.filter((v) => v.stock === 0).length;
+                const lowStockCount = p.variants.filter(
+                  (v) => v.stock > 0 && v.stock <= lowStockThreshold
+                ).length;
                 const discount = calcDiscountPercent(p.priceMinor, p.compareAtPriceMinor);
                 return (
                   <tr key={p.id} className="hover:bg-slate-50">
@@ -168,17 +174,29 @@ export default function ProductsTableClient({
                       </div>
                     </td>
                     <td className="py-3 px-4 tabular-nums">
-                      <span
-                        className={`px-2.5 py-1 rounded-full text-xs font-bold ${
-                          stock <= 5
-                            ? "bg-rose-50 text-rose-700"
-                            : stock <= 15
-                            ? "bg-amber-50 text-amber-700"
-                            : "bg-emerald-50 text-emerald-700"
-                        }`}
-                      >
-                        {stock} قطعة
-                      </span>
+                      <div className="flex flex-col items-start gap-1">
+                        <span
+                          className={`px-2.5 py-1 rounded-full text-xs font-bold ${
+                            outOfStockCount > 0 || stock <= lowStockThreshold
+                              ? "bg-rose-50 text-rose-700"
+                              : lowStockCount > 0
+                              ? "bg-amber-50 text-amber-700"
+                              : "bg-emerald-50 text-emerald-700"
+                          }`}
+                        >
+                          {stock} قطعة
+                        </span>
+                        {outOfStockCount > 0 && (
+                          <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-300 text-[10px] font-extrabold whitespace-nowrap">
+                            نفد مقاس/لون ({outOfStockCount})
+                          </span>
+                        )}
+                        {lowStockCount > 0 && (
+                          <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-extrabold whitespace-nowrap">
+                            مخزون منخفض ({lowStockCount})
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="py-3 px-4">
                       <button

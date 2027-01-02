@@ -39,6 +39,7 @@ export default function CmsEditorClient({ initial }: { initial: AllSiteSettings 
   const [tgToken, setTgToken] = useState("");
   const [tgMasked, setTgMasked] = useState("");
   const [tgChatId, setTgChatId] = useState("");
+  const [tgLowStockThreshold, setTgLowStockThreshold] = useState("4");
   const [tgTesting, setTgTesting] = useState(false);
 
   useEffect(() => {
@@ -49,6 +50,9 @@ export default function CmsEditorClient({ initial }: { initial: AllSiteSettings 
         if (!d) return;
         setTgMasked(d.maskedBotToken || "");
         setTgChatId(d.chatId || "");
+        if (typeof d.lowStockThreshold === "number") {
+          setTgLowStockThreshold(String(d.lowStockThreshold));
+        }
       })
       .catch(() => {});
   }, [tab]);
@@ -59,10 +63,18 @@ export default function CmsEditorClient({ initial }: { initial: AllSiteSettings 
     setErrMsg("");
     try {
       if (section === "telegram") {
+        const thresholdNum = Math.max(
+          0,
+          Math.min(500, Math.round(Number(tgLowStockThreshold === "" ? 4 : tgLowStockThreshold)))
+        );
         const res = await fetch("/api/admin/telegram", {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ botToken: tgToken || undefined, chatId: tgChatId }),
+          body: JSON.stringify({
+            botToken: tgToken || undefined,
+            chatId: tgChatId,
+            lowStockThreshold: thresholdNum,
+          }),
         });
         const data = await res.json();
         if (!res.ok) {
@@ -72,6 +84,9 @@ export default function CmsEditorClient({ initial }: { initial: AllSiteSettings 
         setTgToken("");
         setTgMasked(data.maskedBotToken || "");
         setTgChatId(data.chatId || "");
+        if (typeof data.lowStockThreshold === "number") {
+          setTgLowStockThreshold(String(data.lowStockThreshold));
+        }
         setSavedMsg("تم حفظ إعدادات بوت تيليجرام بنجاح!");
         return;
       }
@@ -336,6 +351,23 @@ export default function CmsEditorClient({ initial }: { initial: AllSiteSettings 
                   placeholder="مثال: 123456789 أو -100..."
                   className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-mono"
                 />
+              </div>
+              <div className="sm:col-span-2 max-w-sm">
+                <label htmlFor="tg-low-stock" className="block text-sm font-bold text-slate-800 mb-1.5">
+                  حد تنبيه قرب نفاد المخزون (قطعة)
+                </label>
+                <input
+                  id="tg-low-stock"
+                  type="number"
+                  min={0}
+                  max={500}
+                  value={tgLowStockThreshold}
+                  onChange={(e) => setTgLowStockThreshold(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm tabular-nums"
+                />
+                <p className="text-[11px] text-slate-500 mt-1">
+                  يُرسل تنبيه عند نزول مخزون أي مقاس/لون لهذا العدد أو أقل (وتنبيه فوري باللون الأحمر عند النفاد 0). الافتراضي: 4.
+                </p>
               </div>
             </div>
             <div>

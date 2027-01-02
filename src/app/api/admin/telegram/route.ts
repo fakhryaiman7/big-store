@@ -6,6 +6,7 @@ import { getTelegramConfig, maskBotToken, saveTelegramConfig } from "@/lib/teleg
 const updateSchema = z.object({
   botToken: z.string().trim().max(200).optional(),
   chatId: z.string().trim().max(80),
+  lowStockThreshold: z.number().int().min(0).max(500).optional(),
 });
 
 export async function GET() {
@@ -18,6 +19,7 @@ export async function GET() {
     hasBotToken: Boolean(config.botToken),
     maskedBotToken: maskBotToken(config.botToken),
     chatId: config.chatId,
+    lowStockThreshold: config.lowStockThreshold,
   });
 }
 
@@ -42,9 +44,11 @@ export async function PUT(req: Request) {
   const botToken =
     incomingToken && !incomingToken.includes("••") ? incomingToken : existing.botToken;
 
+  const lowStockThreshold = parsed.data.lowStockThreshold ?? existing.lowStockThreshold;
   await saveTelegramConfig({
     botToken,
     chatId: parsed.data.chatId.trim(),
+    lowStockThreshold,
   });
 
   return NextResponse.json({
@@ -53,5 +57,6 @@ export async function PUT(req: Request) {
     hasBotToken: Boolean(botToken),
     maskedBotToken: maskBotToken(botToken),
     chatId: parsed.data.chatId.trim(),
+    lowStockThreshold,
   });
 }

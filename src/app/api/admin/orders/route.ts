@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAdminApi } from "@/lib/auth";
@@ -8,6 +8,7 @@ import {
   calculateProductLinesTotal,
 } from "@/lib/pricing";
 import { getSiteSettings } from "@/lib/cms";
+import { sendLowStockTelegramAlerts, type StockTransitionInput } from "@/lib/telegram";
 import type { OrderSource, Prisma, ShipmentStatus } from "@prisma/client";
 
 const VALID_SOURCES = new Set<OrderSource>(["WEBSITE", "MESSENGER", "FACEBOOK", "PHONE"]);
@@ -101,7 +102,7 @@ export async function POST(req: Request) {
   const settings = await getSiteSettings();
 
   try {
-    const order = await prisma.$transaction(
+    const { order, stockTransitions } = await prisma.$transaction(
       async (tx) => {
         const gov = await tx.shippingGovernorate.findUnique({
           where: { id: data.governorateId },
@@ -122,6 +123,7 @@ export async function POST(req: Request) {
         const prodMap = new Map(dbProducts.map((p) => [p.id, p]));
 
         const qtyByProduct = new Map<string, number>();
+        const stockTransitionMap = new Map<string, StockTransitionInput>();
         const preparedLines: Array<{
           productId: string;
           variantId: string | null;
@@ -162,6 +164,21 @@ export async function POST(req: Request) {
                 status: 409,
                 message: `المخزون غير كافٍ للمنتج "${prod.titleAr}" (${chosenVariant.size} - ${chosenVariant.colorNameAr})`,
               };
+            }
+            const existingTrans = stockTransitionMap.get(chosenVariant.id);
+            if (existingTrans) {
+              existingTrans.newStock = Math.max(0, existingTrans.newStock - reqItem.quantity);
+            } else {
+              stockTransitionMap.set(chosenVariant.id, {
+                productId: prod.id,
+                productTitleAr: prod.titleAr,
+                variantId: chosenVariant.id,
+                sku: chosenVariant.sku,
+                size: chosenVariant.size,
+                colorNameAr: chosenVariant.colorNameAr,
+                previousStock: chosenVariant.stock,
+                newStock: Math.max(0, chosenVariant.stock - reqItem.quantity),
+              });
             }
           }
 
@@ -312,10 +329,25 @@ export async function POST(req: Request) {
           },
         });
 
-        return created;
+        return { order: created, stockTransitions: Array.from(stockTransitionMap.values()) };
       },
       { maxWait: 10000, timeout: 20000 }
     );
+
+    // Non-blocking Telegram low-stock / out-of-stock alert
+    try {
+      after(async () => {
+        await sendLowStockTelegramAlerts({
+          orderNumber: order.orderNumber,
+          transitions: stockTransitions,
+        });
+      });
+    } catch {
+      void sendLowStockTelegramAlerts({
+        orderNumber: order.orderNumber,
+        transitions: stockTransitions,
+      });
+    }
 
     return NextResponse.json({ order }, { status: 201 });
   } catch (err: unknown) {
