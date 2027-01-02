@@ -6,7 +6,7 @@ import { requireUserRedirect } from "@/lib/auth";
 import { getSiteSettings } from "@/lib/cms";
 import { formatEgp, sanitizeSafeHref } from "@/lib/format";
 import { getLocale } from "@/lib/i18n";
-import { PUBLIC_ORDER_ITEM_SELECT } from "@/lib/public-selects";
+import { PUBLIC_ORDER_SELECT } from "@/lib/public-selects";
 import PurchasePixelEvent from "@/components/storefront/PurchasePixelEvent";
 import OrderConfirmationMessengerButton from "@/components/storefront/OrderConfirmationMessengerButton";
 
@@ -24,7 +24,7 @@ export default async function OrderConfirmationPage({
     getSiteSettings(),
     prisma.order.findUnique({
       where: { orderNumber },
-      include: { items: { select: PUBLIC_ORDER_ITEM_SELECT } },
+      select: PUBLIC_ORDER_SELECT,
     }),
   ]);
 

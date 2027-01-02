@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAuthApi } from "@/lib/auth";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 const createReviewSchema = z.object({
   productId: z.string().min(1, "المنتج غير محدد"),
@@ -37,6 +38,14 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const { session, error } = await requireAuthApi();
   if (error) return error;
+
+  const rl = await checkRateLimit(`review:${session.userId}`, 10, 300);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "تم إرسال عدة تقييمات متتالية. يرجى الانتظار قليلاً." },
+      { status: 429 }
+    );
+  }
 
   let body: unknown;
   try {

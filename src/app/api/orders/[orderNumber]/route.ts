@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuthApi } from "@/lib/auth";
-import { PUBLIC_ORDER_ITEM_SELECT } from "@/lib/public-selects";
+import { PUBLIC_ORDER_SELECT } from "@/lib/public-selects";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ orderNumber: string }> }) {
   const { session, error } = await requireAuthApi();
@@ -10,7 +10,12 @@ export async function GET(_req: Request, { params }: { params: Promise<{ orderNu
 
   const order = await prisma.order.findUnique({
     where: { orderNumber },
-    include: { items: { select: PUBLIC_ORDER_ITEM_SELECT }, governorate: true },
+    select: {
+      ...PUBLIC_ORDER_SELECT,
+      governorate: {
+        select: { id: true, nameAr: true, nameEn: true, shippingFeeMinor: true },
+      },
+    },
   });
 
   if (!order) {

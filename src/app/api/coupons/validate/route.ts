@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getCurrentSession } from "@/lib/auth";
 import { calculateCouponDiscount } from "@/lib/pricing";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 const schema = z.object({
   code: z.string().trim().min(1).max(40),
@@ -10,6 +11,15 @@ const schema = z.object({
 });
 
 export async function POST(req: Request) {
+  const ip = getClientIp(req);
+  const rl = await checkRateLimit(`coupon-validate:${ip}`, 25, 300);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { valid: false, error: "تم تجاوز الحد المسموح لمحاولات التحقق من الكود. حاول بعد قليل." },
+      { status: 429 }
+    );
+  }
+
   let body: unknown;
   try {
     body = await req.json();

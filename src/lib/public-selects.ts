@@ -13,6 +13,30 @@ export const PUBLIC_ORDER_ITEM_SELECT = {
   imageUrl: true,
 } as const;
 
+export const PUBLIC_ORDER_SELECT = {
+  id: true,
+  orderNumber: true,
+  userId: true,
+  waybillNumber: true,
+  recipientName: true,
+  recipientPhone: true,
+  recipientPhoneAlt: true,
+  governorateNameAr: true,
+  areaCity: true,
+  addressLine: true,
+  shipmentStatus: true,
+  subtotalMinor: true,
+  discountMinor: true,
+  couponCode: true,
+  entryTotalMinor: true,
+  shippingFeeMinor: true,
+  paymentMethod: true,
+  customerNotes: true,
+  createdAt: true,
+  updatedAt: true,
+  items: { select: PUBLIC_ORDER_ITEM_SELECT },
+} as const;
+
 export const PUBLIC_VARIANT_SELECT = {
   id: true,
   productId: true,

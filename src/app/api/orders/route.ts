@@ -9,7 +9,7 @@ import {
   calculateProductLinesTotal,
 } from "@/lib/pricing";
 import { getSiteSettings } from "@/lib/cms";
-import { PUBLIC_ORDER_ITEM_SELECT } from "@/lib/public-selects";
+import { PUBLIC_ORDER_SELECT } from "@/lib/public-selects";
 import { sendNewOrderTelegramAlert } from "@/lib/telegram";
 
 const createOrderSchema = z.object({
@@ -256,7 +256,7 @@ export async function POST(req: Request) {
           adminNotes: appliedCouponCode ? `كود خصم: ${appliedCouponCode}` : null,
           items: { create: preparedLines },
         },
-        include: { items: { select: PUBLIC_ORDER_ITEM_SELECT } },
+        select: PUBLIC_ORDER_SELECT,
       });
 
       return created;

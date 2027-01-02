@@ -41,10 +41,18 @@ export async function PATCH(req: Request) {
     data.passwordHash = hashPassword(parsed.data.newPassword);
   }
 
-  const updated = await prisma.user.update({
-    where: { id: session.userId },
-    data,
-    select: { id: true, name: true, email: true, phone: true, role: true },
+  const updated = await prisma.$transaction(async (tx) => {
+    const user = await tx.user.update({
+      where: { id: session.userId },
+      data,
+      select: { id: true, name: true, email: true, phone: true, role: true },
+    });
+    if (data.passwordHash) {
+      await tx.session.deleteMany({
+        where: { userId: session.userId, id: { not: session.sessionId } },
+      });
+    }
+    return user;
   });
 
   return NextResponse.json({ user: updated });
