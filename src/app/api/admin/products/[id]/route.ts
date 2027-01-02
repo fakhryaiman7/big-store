@@ -50,6 +50,7 @@ const patchSchema = z.object({
         colorNameEn: z.string().trim().optional().default(""),
         colorHex: z.string().trim().optional().default("#18181B"),
         stock: z.number().int().min(0),
+        costPriceMinor: z.number().int().min(0).optional().nullable(),
       })
     )
     .optional(),
@@ -132,6 +133,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
               colorNameEn: v.colorNameEn || v.colorNameAr,
               colorHex: v.colorHex || "#18181B",
               stock: v.stock,
+              costPriceMinor: v.costPriceMinor ?? null,
             })),
           });
         }

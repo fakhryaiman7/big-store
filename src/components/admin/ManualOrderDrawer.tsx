@@ -23,6 +23,7 @@ export interface ManualOrderProduct {
     size: string;
     colorNameAr: string;
     stock: number;
+    costPriceMinor?: number | null;
   }>;
   packTiers: Array<{
     id: string;
@@ -180,8 +181,9 @@ export default function ManualOrderDrawer({
     for (const line of lines) {
       const prod = products.find((p) => p.id === line.productId);
       if (!prod) continue;
+      const variant = prod.variants.find((v) => v.id === line.variantId);
       qtyByProd.set(prod.id, (qtyByProd.get(prod.id) ?? 0) + line.quantity);
-      cogsMinor += prod.costPriceMinor * line.quantity;
+      cogsMinor += (variant?.costPriceMinor ?? prod.costPriceMinor) * line.quantity;
     }
 
     let subtotalMinor = 0;

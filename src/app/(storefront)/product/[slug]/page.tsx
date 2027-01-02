@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getLocale } from "@/lib/i18n";
 import { getSiteSettings, type SizeGuideRow } from "@/lib/cms";
 import { getCurrentSession } from "@/lib/auth";
-import { PUBLIC_PRODUCT_SELECT } from "@/lib/public-selects";
+import { PUBLIC_PRODUCT_SELECT, PUBLIC_VARIANT_SELECT } from "@/lib/public-selects";
 import ProductDetailClient from "@/components/storefront/ProductDetailClient";
 import ProductReviewsSection from "@/components/storefront/ProductReviewsSection";
 
@@ -25,7 +25,7 @@ export default async function ProductDetailPage({
         ...PUBLIC_PRODUCT_SELECT,
         category: { select: { slug: true, nameAr: true, nameEn: true } },
         images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }] },
-        variants: { orderBy: { sku: "asc" } },
+        variants: { orderBy: { sku: "asc" }, select: PUBLIC_VARIANT_SELECT },
         packTiers: { where: { isActive: true }, orderBy: { minQuantity: "asc" } },
       },
     }),

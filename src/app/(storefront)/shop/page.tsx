@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { prisma } from "@/lib/prisma";
 import { getLocale } from "@/lib/i18n";
-import { PUBLIC_PRODUCT_SELECT } from "@/lib/public-selects";
+import { PUBLIC_PRODUCT_SELECT, PUBLIC_VARIANT_SELECT } from "@/lib/public-selects";
 import CatalogClient from "@/components/storefront/CatalogClient";
 import type { Prisma } from "@prisma/client";
 
@@ -80,7 +80,7 @@ export default async function ShopPage({
       select: {
         ...PUBLIC_PRODUCT_SELECT,
         images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }] },
-        variants: { orderBy: { sku: "asc" } },
+        variants: { orderBy: { sku: "asc" }, select: PUBLIC_VARIANT_SELECT },
         packTiers: { where: { isActive: true }, orderBy: { minQuantity: "asc" } },
       },
     }),

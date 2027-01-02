@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { PUBLIC_PRODUCT_SELECT } from "@/lib/public-selects";
+import { PUBLIC_PRODUCT_SELECT, PUBLIC_VARIANT_SELECT } from "@/lib/public-selects";
 import type { Prisma } from "@prisma/client";
 
 export async function GET(req: Request) {
@@ -69,7 +69,7 @@ export async function GET(req: Request) {
       ...PUBLIC_PRODUCT_SELECT,
       category: { select: { id: true, slug: true, nameAr: true, nameEn: true } },
       images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }] },
-      variants: { orderBy: { sku: "asc" } },
+      variants: { orderBy: { sku: "asc" }, select: PUBLIC_VARIANT_SELECT },
       packTiers: { where: { isActive: true }, orderBy: { minQuantity: "asc" } },
     },
   });

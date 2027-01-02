@@ -13,6 +13,17 @@ export const PUBLIC_ORDER_ITEM_SELECT = {
   imageUrl: true,
 } as const;
 
+export const PUBLIC_VARIANT_SELECT = {
+  id: true,
+  productId: true,
+  sku: true,
+  size: true,
+  colorNameAr: true,
+  colorNameEn: true,
+  colorHex: true,
+  stock: true,
+} as const;
+
 export const PUBLIC_PRODUCT_SELECT = {
   id: true,
   slug: true,

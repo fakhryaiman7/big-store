@@ -180,8 +180,9 @@ model ProductVariant {
   size        String
   colorNameAr String
   colorNameEn String
-  colorHex    String @default("#1C1917")
-  stock       Int    @default(0)
+  colorHex       String @default("#1C1917")
+  stock          Int    @default(0)
+  costPriceMinor Int?
 
   product    Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
   orderItems OrderItem[]

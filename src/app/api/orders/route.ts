@@ -138,7 +138,7 @@ export async function POST(req: Request) {
           colorNameAr: chosenVariant?.colorNameAr ?? "أساسي",
           quantity: reqItem.quantity,
           unitPriceMinor: prod.priceMinor,
-          unitCostMinor: prod.costPriceMinor,
+          unitCostMinor: chosenVariant?.costPriceMinor ?? prod.costPriceMinor ?? 0,
           lineTotalMinor: regularLineTotal,
           imageUrl: prod.images[0]?.url ?? null,
         });

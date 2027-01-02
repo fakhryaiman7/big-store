@@ -19,6 +19,7 @@ const variantSchema = z.object({
   colorNameEn: z.string().trim().optional().default(""),
   colorHex: z.string().trim().optional().default("#18181B"),
   stock: z.number().int().min(0),
+  costPriceMinor: z.number().int().min(0).optional().nullable(),
 });
 
 const packTierSchema = z.object({
@@ -148,6 +149,7 @@ export async function POST(req: Request) {
             colorNameEn: v.colorNameEn || v.colorNameAr,
             colorHex: v.colorHex || "#18181B",
             stock: v.stock,
+            costPriceMinor: v.costPriceMinor ?? null,
           })),
         },
         packTiers: {
