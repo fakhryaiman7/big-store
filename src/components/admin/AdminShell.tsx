@@ -15,6 +15,7 @@ import {
   Truck,
   Palette,
   Star,
+  RotateCcw,
   ExternalLink,
   LogOut,
   Menu,
@@ -43,6 +44,7 @@ const NAV_ITEMS = [
   { href: "/admin", label: "نظرة عامة", icon: LayoutDashboard, exact: true },
   { href: "/admin/profit", label: "الأرباح والتكاليف", icon: Wallet },
   { href: "/admin/orders", label: "الطلبات والشحنات", icon: ShoppingCart },
+  { href: "/admin/returns", label: "استلام المرتجعات", icon: RotateCcw },
   { href: "/admin/settlements", label: "سجلات السداد والفواتير", icon: ReceiptText },
   { href: "/admin/products", label: "المنتجات والمخزون", icon: Package },
   { href: "/admin/categories", label: "الأقسام", icon: FolderTree },
@@ -64,6 +66,7 @@ export default function AdminShell({
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
+  const [unreceivedReturnsCount, setUnreceivedReturnsCount] = useState(0);
   const [recentPending, setRecentPending] = useState<LivePendingOrder[]>([]);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [bellOpen, setBellOpen] = useState(false);
@@ -123,11 +126,15 @@ export default function AdminShell({
       if (!res.ok) return;
       const data = (await res.json()) as {
         pendingCount?: number;
+        unreceivedReturnsCount?: number;
         recentPending?: LivePendingOrder[];
       };
       const nextCount = typeof data.pendingCount === "number" ? data.pendingCount : 0;
+      const nextReturnsCount =
+        typeof data.unreceivedReturnsCount === "number" ? data.unreceivedReturnsCount : 0;
       const nextRecent = Array.isArray(data.recentPending) ? data.recentPending : [];
       setPendingCount(nextCount);
+      setUnreceivedReturnsCount(nextReturnsCount);
       setRecentPending(nextRecent);
 
       const latest = nextRecent[0] ?? null;
@@ -290,6 +297,14 @@ export default function AdminShell({
                   className="ms-auto min-w-[22px] h-5 px-1.5 rounded-full bg-red-600 text-white text-[11px] font-extrabold inline-flex items-center justify-center tabular-nums"
                 >
                   {pendingCount}
+                </span>
+              )}
+              {item.href === "/admin/returns" && unreceivedReturnsCount > 0 && (
+                <span
+                  data-testid="sidebar-returns-badge"
+                  className="ms-auto min-w-[22px] h-5 px-1.5 rounded-full bg-amber-400 text-slate-950 text-[11px] font-extrabold inline-flex items-center justify-center tabular-nums"
+                >
+                  {unreceivedReturnsCount}
                 </span>
               )}
             </Link>

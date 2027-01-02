@@ -262,9 +262,13 @@ model Order {
   paymentMethod       String         @default("COD")
   customerNotes       String?
   adminNotes          String?
-  paymentRecordId     String?
-  createdAt           DateTime       @default(now())
-  updatedAt           DateTime       @updatedAt
+  paymentRecordId          String?
+  returnReceivedByMerchant Boolean        @default(false)
+  returnReceivedAt         DateTime?
+  returnReceiptNote        String?
+  returnRestockedAt        DateTime?
+  createdAt                DateTime       @default(now())
+  updatedAt                DateTime       @updatedAt
 
   user          User?                @relation(fields: [userId], references: [id], onDelete: SetNull)
   governorate   ShippingGovernorate? @relation(fields: [governorateId], references: [id])
@@ -274,6 +278,7 @@ model Order {
   @@index([userId])
   @@index([orderSource])
   @@index([shipmentStatus])
+  @@index([shipmentStatus, returnReceivedByMerchant])
   @@index([paymentRecordId])
   @@index([waybillNumber])
   @@index([createdAt])
