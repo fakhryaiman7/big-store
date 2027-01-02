@@ -11,11 +11,17 @@ import {
   Megaphone,
   Target,
   Gauge,
+  CheckCircle2,
+  Minus,
+  Equal,
 } from "lucide-react";
 import {
+  formatDateDDMMYYYY,
   formatEgp,
   ORDER_SOURCE_COLORS,
   ORDER_SOURCE_LABELS_AR,
+  SHIPMENT_STATUS_COLORS,
+  SHIPMENT_STATUS_LABELS_AR,
 } from "@/lib/format";
 import type { ProfitDateRange, ProfitReport } from "@/lib/profit";
 import AdSpendManagerClient, { type AdSpendItem } from "./AdSpendManagerClient";
@@ -33,11 +39,13 @@ export default function ProfitAnalyticsClient({
   showFullPageLink = false,
   initialAdSpends,
   showAdSpendManager = false,
+  showReturnedOrdersTable = false,
 }: {
   initialReport: ProfitReport;
   showFullPageLink?: boolean;
   initialAdSpends?: AdSpendItem[];
   showAdSpendManager?: boolean;
+  showReturnedOrdersTable?: boolean;
 }) {
   const [report, setReport] = useState<ProfitReport>(initialReport);
   const [range, setRange] = useState<ProfitDateRange>(initialReport.range);
@@ -74,6 +82,10 @@ export default function ProfitAnalyticsClient({
   }
 
   const netPositive = report.finalNetProfitMinor >= 0;
+  const returnedOrdersShippingLossSum = report.returnedOrders.reduce(
+    (acc, r) => acc + r.shippingLossMinor,
+    0
+  );
 
   return (
     <section className="space-y-5">
@@ -82,8 +94,8 @@ export default function ProfitAnalyticsClient({
           <h2 className="text-base sm:text-lg font-extrabold text-slate-900">
             تحليل صافي الربح ومصاريف الإعلانات (خاص بالإدارة)
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            الطلبات المُسلّمة ({report.deliveredOrdersCount}) · المرتجعات غير المحصّلة ({report.returnedOrdersCount}) · إجمالي الطلبات غير الملغية ({report.totalOrdersCount}).
+          <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
+            المُسلّم ({report.deliveredOrdersCount}) · المرتجع ({report.returnedOrdersAllCount}) · إجمالي الطلبات المشحونة والمنتهية ({report.finalizedOrdersCount}) · إجمالي الطلبات غير الملغية ({report.totalOrdersCount}).
           </p>
         </div>
 
@@ -151,23 +163,95 @@ export default function ProfitAnalyticsClient({
         </div>
       )}
 
-      {/* Row 1: Revenue, COGS, Return Loss, Final Net Profit */}
-      <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 ${loading ? "opacity-70" : ""}`}>
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex flex-col gap-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500">إجمالي المبيعات المُسلّمة</span>
-            <span className="w-8 h-8 rounded-lg flex items-center justify-center bg-slate-100 text-slate-700">
-              <TrendingUp className="w-4 h-4" aria-hidden="true" />
-            </span>
-          </div>
-          <p className="text-xl font-extrabold text-slate-900 tabular-nums">
-            {formatEgp(report.deliveredRevenueMinor, "ar")}
+      {/* Top Row: Sales & Returns Waterfall (Gross Sales - Returned Value = Net Actual Sales) */}
+      <div className={`space-y-2.5 ${loading ? "opacity-70" : ""}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+          <p className="text-xs font-bold text-slate-600">
+            إجمالي المبيعات (قبل المرتجعات) − قيمة المرتجعات = صافي المبيعات الفعلية
           </p>
-          <p className="text-[11px] text-slate-500 tabular-nums">
-            بعد الخصومات · {report.deliveredOrdersCount} طلب مُسلّم
-          </p>
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-600 tabular-nums">
+            <span>{formatEgp(report.grossSalesMinor, "ar")}</span>
+            <span aria-hidden="true">−</span>
+            <span className="text-rose-700">{formatEgp(report.returnedValueMinor, "ar")}</span>
+            <span aria-hidden="true">=</span>
+            <span className="text-emerald-700">{formatEgp(report.netSalesMinor, "ar")}</span>
+          </span>
         </div>
 
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch">
+          {/* Gross Sales */}
+          <div className="relative bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-col justify-between gap-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-bold text-slate-700">إجمالي المبيعات (قبل المرتجعات)</span>
+              <span className="w-9 h-9 rounded-xl flex items-center justify-center bg-slate-100 text-slate-700 shrink-0">
+                <TrendingUp className="w-4 h-4" aria-hidden="true" />
+              </span>
+            </div>
+            <div>
+              <p className="text-2xl font-extrabold text-slate-900 tabular-nums">
+                {formatEgp(report.grossSalesMinor, "ar")}
+              </p>
+              <p className="text-xs text-slate-500 mt-1 tabular-nums">
+                {report.finalizedOrdersCount} طلب مشحون ومنتهي
+              </p>
+            </div>
+            <span
+              aria-hidden="true"
+              className="hidden lg:flex absolute top-1/2 -left-4 -translate-y-1/2 z-10 w-6 h-6 rounded-full bg-white border border-slate-300 text-slate-600 items-center justify-center shadow-xs"
+            >
+              <Minus className="w-3.5 h-3.5" />
+            </span>
+          </div>
+
+          {/* Returned Orders Value */}
+          <div className="relative bg-rose-50/70 rounded-2xl border border-rose-200 p-5 shadow-xs flex flex-col justify-between gap-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-bold text-rose-900">قيمة المرتجعات</span>
+              <span className="w-9 h-9 rounded-xl flex items-center justify-center bg-rose-100 text-rose-700 shrink-0">
+                <RotateCcw className="w-4 h-4" aria-hidden="true" />
+              </span>
+            </div>
+            <div>
+              <p className="text-2xl font-extrabold text-rose-700 tabular-nums">
+                {formatEgp(report.returnedValueMinor, "ar")}
+              </p>
+              <p className="text-xs font-bold text-rose-800 mt-1 tabular-nums">
+                {report.returnedOrdersAllCount} طلب مرتجع · نسبة المرتجع: {report.returnRatePct.toFixed(1)}%
+              </p>
+            </div>
+            <span
+              aria-hidden="true"
+              className="hidden lg:flex absolute top-1/2 -left-4 -translate-y-1/2 z-10 w-6 h-6 rounded-full bg-white border border-slate-300 text-slate-600 items-center justify-center shadow-xs"
+            >
+              <Equal className="w-3.5 h-3.5" />
+            </span>
+          </div>
+
+          {/* Net Actual Sales */}
+          <div className="bg-emerald-50/70 rounded-2xl border border-emerald-200 p-5 shadow-xs flex flex-col justify-between gap-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-bold text-emerald-900">صافي المبيعات الفعلية (بعد خصم المرتجعات)</span>
+              <span className="w-9 h-9 rounded-xl flex items-center justify-center bg-emerald-100 text-emerald-700 shrink-0">
+                <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+              </span>
+            </div>
+            <div>
+              <p className="text-2xl font-extrabold text-emerald-800 tabular-nums">
+                {formatEgp(report.netSalesMinor, "ar")}
+              </p>
+              <p className="text-xs font-bold text-emerald-800 mt-1 tabular-nums">
+                {report.deliveredOrdersCount} طلب مُسلّم
+                {report.partialDeliveredCount > 0
+                  ? ` · +${report.partialDeliveredCount} تسليم جزئي`
+                  : ""}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Row 2: Profit & Expenses */}
+      <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 ${loading ? "opacity-70" : ""}`}>
         <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex flex-col gap-2">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-slate-500">إجمالي تكلفة البضاعة (COGS)</span>
@@ -192,8 +276,21 @@ export default function ProfitAnalyticsClient({
             {formatEgp(report.returnShippingLossMinor, "ar")}
           </p>
           <p className="text-[11px] text-slate-500 tabular-nums">
-            {report.returnedOrdersCount} طلب مرتجع غير محصّل
+            {report.returnedOrdersCount} عملية مرتجع/بيك اب غير محصّلة
           </p>
+        </div>
+
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex flex-col gap-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-slate-500">إجمالي مصاريف الإعلانات (Ad Spend)</span>
+            <span className="w-8 h-8 rounded-lg flex items-center justify-center bg-[#FDF3EE] text-[#B86B77]">
+              <Megaphone className="w-4 h-4" aria-hidden="true" />
+            </span>
+          </div>
+          <p className="text-xl font-extrabold text-slate-900 tabular-nums">
+            {formatEgp(report.totalAdSpendMinor, "ar")}
+          </p>
+          <p className="text-[11px] text-slate-500">المصروف المسجّل ضمن الفترة المختارة</p>
         </div>
 
         <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex flex-col gap-2">
@@ -226,24 +323,12 @@ export default function ProfitAnalyticsClient({
               هامش {report.finalNetMarginPct.toFixed(1)}%
             </span>
           </div>
-          <p className="text-[11px] text-slate-500">المبيعات − التكلفة − المرتجعات − الإعلانات</p>
+          <p className="text-[11px] text-slate-500">صافي المبيعات − التكلفة − خسارة الشحن − الإعلانات</p>
         </div>
       </div>
 
-      {/* Row 2: Ad Spend, CPA, ROAS */}
-      <div className={`grid grid-cols-1 sm:grid-cols-3 gap-4 ${loading ? "opacity-70" : ""}`}>
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex items-center justify-between gap-3">
-          <div>
-            <p className="text-xs font-bold text-slate-500">إجمالي مصاريف الإعلانات (Ad Spend)</p>
-            <p className="text-lg font-extrabold text-slate-900 mt-1 tabular-nums">
-              {formatEgp(report.totalAdSpendMinor, "ar")}
-            </p>
-          </div>
-          <span className="w-9 h-9 rounded-xl flex items-center justify-center bg-[#FDF3EE] text-[#B86B77] shrink-0">
-            <Megaphone className="w-4 h-4" aria-hidden="true" />
-          </span>
-        </div>
-
+      {/* Row 3: Marketing Efficiency (CPA, ROAS) */}
+      <div className={`grid grid-cols-1 sm:grid-cols-2 gap-4 ${loading ? "opacity-70" : ""}`}>
         <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex items-center justify-between gap-3">
           <div>
             <p className="text-xs font-bold text-slate-500">تكلفة الطلب الإعلانية (CPA)</p>
@@ -291,6 +376,106 @@ export default function ProfitAnalyticsClient({
         </div>
       </div>
 
+      {/* Returned Orders Detail Table (shown on /admin/profit) */}
+      {showReturnedOrdersTable && (
+        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+          <div className="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
+              تفاصيل الطلبات المرتجعة
+            </h3>
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200 tabular-nums">
+              {report.returnedOrders.length} طلب مرتجع
+            </span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm text-start">
+              <thead className="bg-slate-900 text-white text-xs">
+                <tr>
+                  <th className="py-3 px-4 text-start font-bold">رقم البوليصة / الطلب</th>
+                  <th className="py-3 px-4 text-start font-bold">التاريخ</th>
+                  <th className="py-3 px-4 text-start font-bold">المستلم والمحافظة</th>
+                  <th className="py-3 px-4 text-start font-bold">الحالة</th>
+                  <th className="py-3 px-4 text-start font-bold">قيمة الطلب المرتجع (ج.م)</th>
+                  <th className="py-3 px-4 text-start font-bold">خسارة الشحن (ج.م)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {report.returnedOrders.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-8 px-4 text-center text-sm text-slate-500">
+                      لا توجد طلبات مرتجعة ضمن الفترة الزمنية المختارة.
+                    </td>
+                  </tr>
+                ) : (
+                  report.returnedOrders.map((row) => (
+                    <tr key={row.id} className="hover:bg-slate-50">
+                      <td className="py-3 px-4">
+                        <Link
+                          href={`/admin/orders?open=${row.id}`}
+                          className="font-extrabold text-[#B86B77] hover:underline tabular-nums inline-block"
+                          dir="ltr"
+                        >
+                          #{row.waybillNumber || row.orderNumber}
+                        </Link>
+                        {row.waybillNumber && (
+                          <p className="text-[11px] text-slate-500 tabular-nums" dir="ltr">
+                            {row.orderNumber}
+                          </p>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 text-slate-600 tabular-nums">
+                        {formatDateDDMMYYYY(row.createdAt)}
+                      </td>
+                      <td className="py-3 px-4">
+                        <p className="font-bold text-slate-900">{row.recipientName}</p>
+                        <p className="text-xs text-slate-500">{row.governorateNameAr || "—"}</p>
+                      </td>
+                      <td className="py-3 px-4">
+                        <span
+                          className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold border ${SHIPMENT_STATUS_COLORS[row.shipmentStatus]}`}
+                        >
+                          {SHIPMENT_STATUS_LABELS_AR[row.shipmentStatus]}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 font-extrabold text-rose-700 tabular-nums">
+                        {formatEgp(row.returnedValueMinor, "ar")}
+                      </td>
+                      <td
+                        className={`py-3 px-4 font-bold tabular-nums ${
+                          row.shippingLossMinor > 0 ? "text-rose-700" : "text-slate-500"
+                        }`}
+                      >
+                        {formatEgp(row.shippingLossMinor, "ar")}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+              {report.returnedOrders.length > 0 && (
+                <tfoot className="bg-slate-50 border-t-2 border-slate-200 text-sm">
+                  <tr>
+                    <td colSpan={4} className="py-3.5 px-4 font-extrabold text-slate-900">
+                      <span>الإجمالي ({report.returnedOrders.length} طلب مرتجع)</span>
+                      {report.pickupFeeLossMinor > 0 && (
+                        <span className="block text-xs font-semibold text-slate-500 mt-0.5 tabular-nums">
+                          + {formatEgp(report.pickupFeeLossMinor, "ar")} رسوم سندات بيك اب → إجمالي خسارة الشحن: {formatEgp(report.returnShippingLossMinor, "ar")}
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-3.5 px-4 font-extrabold text-rose-700 tabular-nums">
+                      {formatEgp(report.returnedValueMinor, "ar")}
+                    </td>
+                    <td className="py-3.5 px-4 font-extrabold text-rose-700 tabular-nums">
+                      {formatEgp(returnedOrdersShippingLossSum, "ar")}
+                    </td>
+                  </tr>
+                </tfoot>
+              )}
+            </table>
+          </div>
+        </div>
+      )}
+
       {/* Per-Product Profit Table */}
       <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
         <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
@@ -315,7 +500,9 @@ export default function ProfitAnalyticsClient({
               {report.products.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="py-8 px-4 text-center text-sm text-slate-500">
-                    لا توجد طلبات مُسلّمة ضمن الفترة الزمنية المختارة.
+                    {report.deliveredOrdersCount > 0
+                      ? "الطلبات المسلّمة في هذه الفترة مستوردة من فواتير شركة الشحن بدون تفصيل أصناف منتجات"
+                      : "لا توجد طلبات مُسلّمة ضمن الفترة الزمنية المختارة."}
                   </td>
                 </tr>
               ) : (

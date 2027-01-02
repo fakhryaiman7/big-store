@@ -25,7 +25,7 @@ export default async function SettlementPrintPage({
       where: { id },
       include: {
         orders: {
-          orderBy: [{ createdAt: "desc" }, { orderNumber: "asc" }],
+          orderBy: [{ createdAt: "asc" }, { orderNumber: "asc" }],
         },
       },
     }),
@@ -109,53 +109,70 @@ export default async function SettlementPrintPage({
               </tr>
             </thead>
             <tbody>
-              {record.orders.map((o, idx) => (
-                <tr key={o.id} className={idx % 2 === 1 ? "bg-slate-50/50" : "bg-white"}>
-                  <td className="border border-[#E5E7EB] py-1.5 px-0.5 text-center font-bold tabular-nums">
-                    {idx + 1}
-                  </td>
-                  <td className="border border-[#E5E7EB] py-1.5 px-0.5 text-center tabular-nums">
-                    {formatDateDDMMYYYY(o.createdAt)}
-                  </td>
-                  <td className="border border-[#E5E7EB] py-1.5 px-0.5 text-center break-words">
-                    {o.merchantCode || ""}
-                  </td>
-                  <td className="border border-[#E5E7EB] py-1.5 px-0.5 text-center font-semibold tabular-nums break-all">
-                    {o.waybillNumber || ""}
-                  </td>
-                  <td className="border border-[#E5E7EB] py-1.5 px-1 text-center break-words">
-                    <div className="font-bold">{o.recipientName}</div>
-                    <div className="tabular-nums text-[9px] print:text-[7.8px]" dir="ltr">
-                      {o.recipientPhone}
-                      {o.recipientPhoneAlt ? ` / ${o.recipientPhoneAlt}` : ""}
-                    </div>
-                  </td>
-                  <td className="border border-[#E5E7EB] py-1.5 px-1 text-center break-words">
-                    {o.areaCity} {o.governorateNameAr}
-                  </td>
-                  <td className="border border-[#E5E7EB] py-1.5 px-0.5 text-center">
-                    {SHIPPING_PAYER_LABELS_AR[o.shippingPayer]}
-                  </td>
-                  <td className="border border-[#E5E7EB] py-1.5 px-0.5 text-center font-semibold">
-                    {SHIPMENT_STATUS_LABELS_AR[o.shipmentStatus]}
-                  </td>
-                  <td className="border border-[#E5E7EB] py-1.5 px-0.5 text-center tabular-nums">
-                    {formatInvoiceAmount(o.entryTotalMinor)}
-                  </td>
-                  <td className="border border-[#E5E7EB] py-1.5 px-0.5 text-center font-bold tabular-nums">
-                    {formatInvoiceAmount(o.collectedTotalMinor)}
-                  </td>
-                  <td className="border border-[#E5E7EB] py-1.5 px-0.5 text-center tabular-nums">
-                    {formatInvoiceAmount(o.shippingFeeMinor)}
-                  </td>
-                  <td className="border border-[#E5E7EB] py-1.5 px-0.5 text-center break-words">
-                    {o.pickupReceiptNumber || ""}
-                  </td>
-                  <td className="border border-[#E5E7EB] py-1.5 px-1 text-center break-words">
-                    {o.adminNotes || ""}
-                  </td>
-                </tr>
-              ))}
+              {record.orders.map((o, idx) => {
+                const isPickupRow = !o.waybillNumber && Boolean(o.pickupReceiptNumber);
+                return (
+                  <tr key={o.id} className={idx % 2 === 1 ? "bg-slate-50/50" : "bg-white"}>
+                    <td className="border border-[#E5E7EB] py-1.5 px-0.5 text-center font-bold tabular-nums">
+                      {idx + 1}
+                    </td>
+                    <td className="border border-[#E5E7EB] py-1.5 px-0.5 text-center tabular-nums">
+                      {formatDateDDMMYYYY(o.createdAt)}
+                    </td>
+                    <td className="border border-[#E5E7EB] py-1.5 px-0.5 text-center break-words">
+                      {o.merchantCode || ""}
+                    </td>
+                    <td className="border border-[#E5E7EB] py-1.5 px-0.5 text-center font-semibold tabular-nums break-all">
+                      {o.waybillNumber || ""}
+                    </td>
+                    <td className="border border-[#E5E7EB] py-1.5 px-1 text-center break-words">
+                      {isPickupRow ? (
+                        <span className="text-slate-400">—</span>
+                      ) : (
+                        <>
+                          <div className="font-bold">{o.recipientName}</div>
+                          <div className="tabular-nums text-[9px] print:text-[7.8px]" dir="ltr">
+                            {o.recipientPhone}
+                            {o.recipientPhoneAlt ? ` / ${o.recipientPhoneAlt}` : ""}
+                          </div>
+                        </>
+                      )}
+                    </td>
+                    <td className="border border-[#E5E7EB] py-1.5 px-1 text-center break-words">
+                      {isPickupRow ? (
+                        ""
+                      ) : (
+                        <>
+                          {o.areaCity} {o.governorateNameAr}
+                        </>
+                      )}
+                    </td>
+                    <td className="border border-[#E5E7EB] py-1.5 px-0.5 text-center">
+                      {isPickupRow ? "" : SHIPPING_PAYER_LABELS_AR[o.shippingPayer]}
+                    </td>
+                    <td className="border border-[#E5E7EB] py-1.5 px-0.5 text-center font-semibold">
+                      {isPickupRow ? "" : SHIPMENT_STATUS_LABELS_AR[o.shipmentStatus]}
+                    </td>
+                    <td className="border border-[#E5E7EB] py-1.5 px-0.5 text-center tabular-nums">
+                      {isPickupRow ? "" : formatInvoiceAmount(o.entryTotalMinor)}
+                    </td>
+                    <td className="border border-[#E5E7EB] py-1.5 px-0.5 text-center font-bold tabular-nums">
+                      {isPickupRow ? "" : formatInvoiceAmount(o.collectedTotalMinor)}
+                    </td>
+                    <td className="border border-[#E5E7EB] py-1.5 px-0.5 text-center tabular-nums">
+                      {isPickupRow
+                        ? `-${formatInvoiceAmount(o.shippingFeeMinor)}`
+                        : formatInvoiceAmount(o.shippingFeeMinor)}
+                    </td>
+                    <td className="border border-[#E5E7EB] py-1.5 px-0.5 text-center break-words font-bold tabular-nums">
+                      {o.pickupReceiptNumber || ""}
+                    </td>
+                    <td className="border border-[#E5E7EB] py-1.5 px-1 text-center break-words">
+                      {o.adminNotes || ""}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

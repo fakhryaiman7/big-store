@@ -18,6 +18,7 @@ export default async function AdminProfitPage() {
       <ProfitAnalyticsClient
         initialReport={report}
         showAdSpendManager
+        showReturnedOrdersTable
         initialAdSpends={adSpends.map((s) => ({
           id: s.id,
           spendDate: s.spendDate.toISOString(),

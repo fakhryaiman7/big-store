@@ -1,7 +1,19 @@
 import { prisma } from "./prisma";
-import type { OrderSource } from "@prisma/client";
+import type { OrderSource, ShipmentStatus } from "@prisma/client";
 
 export type ProfitDateRange = "today" | "7d" | "month" | "all" | "custom";
+
+export interface ReturnedOrderDetailRow {
+  id: string;
+  orderNumber: string;
+  waybillNumber: string | null;
+  createdAt: string;
+  recipientName: string;
+  governorateNameAr: string;
+  shipmentStatus: ShipmentStatus;
+  returnedValueMinor: number;
+  shippingLossMinor: number;
+}
 
 export interface ProductProfitRow {
   key: string;
@@ -28,6 +40,15 @@ export interface ProfitReport {
   range: ProfitDateRange;
   from: string | null;
   to: string | null;
+  finalizedOrdersCount: number;
+  grossSalesMinor: number;
+  returnedValueMinor: number;
+  returnedOrdersAllCount: number;
+  returnRatePct: number;
+  netSalesMinor: number;
+  partialDeliveredCount: number;
+  pickupFeeLossMinor: number;
+  returnedOrders: ReturnedOrderDetailRow[];
   totalOrdersCount: number;
   deliveredOrdersCount: number;
   returnedOrdersCount: number;
@@ -139,12 +160,19 @@ export async function getProfitReport({
         ...createdAtFilter,
         shipmentStatus: { not: "CANCELLED" },
       },
+      orderBy: { createdAt: "desc" },
       select: {
         id: true,
+        orderNumber: true,
+        waybillNumber: true,
+        pickupReceiptNumber: true,
+        recipientName: true,
+        governorateNameAr: true,
         orderSource: true,
         shipmentStatus: true,
         subtotalMinor: true,
         discountMinor: true,
+        entryTotalMinor: true,
         shippingFeeMinor: true,
         collectedTotalMinor: true,
         createdAt: true,
@@ -166,12 +194,19 @@ export async function getProfitReport({
     }),
   ]);
 
-  const totalOrdersCount = orders.length;
+  let totalOrdersCount = 0;
+  let finalizedOrdersCount = 0;
+  let grossSalesMinor = 0;
+  let returnedValueMinor = 0;
+  let netSalesMinor = 0;
   let deliveredOrdersCount = 0;
+  let partialDeliveredCount = 0;
+  let returnedOrdersAllCount = 0;
   let returnedOrdersCount = 0;
-  let deliveredRevenueMinor = 0;
+  let pickupFeeLossMinor = 0;
   let cogsMinor = 0;
   let returnShippingLossMinor = 0;
+  const returnedOrders: ReturnedOrderDetailRow[] = [];
 
   const channelMap = new Map<OrderSource, ChannelBreakdownRow>();
   for (const src of CHANNEL_ORDER) {
@@ -199,19 +234,49 @@ export async function getProfitReport({
   >();
 
   for (const o of orders) {
+    const isPickupRow = !o.waybillNumber && Boolean(o.pickupReceiptNumber) && o.entryTotalMinor === 0;
     const ch = channelMap.get(o.orderSource) ?? channelMap.get("WEBSITE")!;
+
+    if (
+      (o.shipmentStatus === "RETURNED" || o.shipmentStatus === "RETURNED_TO_SENDER") &&
+      o.collectedTotalMinor === 0
+    ) {
+      returnedOrdersCount += 1;
+      returnShippingLossMinor += o.shippingFeeMinor;
+      if (isPickupRow) {
+        pickupFeeLossMinor += o.shippingFeeMinor;
+      }
+      ch.netProfitMinor -= o.shippingFeeMinor;
+    }
+
+    if (isPickupRow) {
+      continue;
+    }
+
+    totalOrdersCount += 1;
     ch.ordersCount += 1;
 
+    const entryNetMinor = Math.max(0, o.entryTotalMinor - o.shippingFeeMinor);
+    const collectedNetMinor = Math.max(0, o.collectedTotalMinor - o.shippingFeeMinor);
+    const subtotalNetMinor = Math.max(0, o.subtotalMinor - o.discountMinor);
+
+    let grossOrderMinor = 0;
+    let returnedOrderMinor = 0;
+    let netOrderMinor = 0;
+
     if (o.shipmentStatus === "DELIVERED") {
+      finalizedOrdersCount += 1;
       deliveredOrdersCount += 1;
       ch.deliveredOrdersCount += 1;
 
-      const orderRevenue = Math.max(0, o.subtotalMinor - o.discountMinor);
-      deliveredRevenueMinor += orderRevenue;
-      ch.deliveredRevenueMinor += orderRevenue;
+      grossOrderMinor = subtotalNetMinor > 0 ? subtotalNetMinor : entryNetMinor;
+      netOrderMinor = grossOrderMinor;
+      returnedOrderMinor = 0;
+
+      ch.deliveredRevenueMinor += netOrderMinor;
 
       const sumLineTotals = o.items.reduce((acc, it) => acc + it.lineTotalMinor, 0);
-      let allocatedRemaining = orderRevenue;
+      let allocatedRemaining = netOrderMinor;
       let orderCogs = 0;
 
       for (let i = 0; i < o.items.length; i++) {
@@ -224,7 +289,7 @@ export async function getProfitReport({
         if (i === o.items.length - 1) {
           itemRevenue = allocatedRemaining;
         } else if (sumLineTotals > 0) {
-          itemRevenue = Math.round((orderRevenue * it.lineTotalMinor) / sumLineTotals);
+          itemRevenue = Math.round((netOrderMinor * it.lineTotalMinor) / sumLineTotals);
           allocatedRemaining -= itemRevenue;
         } else {
           itemRevenue = 0;
@@ -250,24 +315,80 @@ export async function getProfitReport({
       }
 
       ch.cogsMinor += orderCogs;
-      ch.netProfitMinor += orderRevenue - orderCogs;
-    } else if (
-      (o.shipmentStatus === "RETURNED" || o.shipmentStatus === "RETURNED_TO_SENDER") &&
-      o.collectedTotalMinor === 0
-    ) {
-      returnedOrdersCount += 1;
-      returnShippingLossMinor += o.shippingFeeMinor;
-      ch.netProfitMinor -= o.shippingFeeMinor;
+      ch.netProfitMinor += netOrderMinor - orderCogs;
+    } else if (o.shipmentStatus === "PARTIAL_RETURN") {
+      finalizedOrdersCount += 1;
+      returnedOrdersAllCount += 1;
+
+      grossOrderMinor = Math.max(entryNetMinor, subtotalNetMinor);
+      netOrderMinor = Math.min(grossOrderMinor, collectedNetMinor);
+      returnedOrderMinor = grossOrderMinor - netOrderMinor;
+
+      if (netOrderMinor > 0) {
+        partialDeliveredCount += 1;
+        ch.deliveredRevenueMinor += netOrderMinor;
+        ch.netProfitMinor += netOrderMinor;
+      }
+
+      returnedOrders.push({
+        id: o.id,
+        orderNumber: o.orderNumber,
+        waybillNumber: o.waybillNumber,
+        createdAt: o.createdAt.toISOString(),
+        recipientName: o.recipientName,
+        governorateNameAr: o.governorateNameAr,
+        shipmentStatus: o.shipmentStatus,
+        returnedValueMinor: returnedOrderMinor,
+        shippingLossMinor: Math.max(0, o.shippingFeeMinor - o.collectedTotalMinor),
+      });
+    } else if (o.shipmentStatus === "RETURNED" || o.shipmentStatus === "RETURNED_TO_SENDER") {
+      finalizedOrdersCount += 1;
+      returnedOrdersAllCount += 1;
+
+      if (collectedNetMinor > 0) {
+        grossOrderMinor = Math.max(entryNetMinor, subtotalNetMinor);
+        netOrderMinor = Math.min(grossOrderMinor, collectedNetMinor);
+        returnedOrderMinor = grossOrderMinor - netOrderMinor;
+        partialDeliveredCount += 1;
+        ch.deliveredRevenueMinor += netOrderMinor;
+        ch.netProfitMinor += netOrderMinor;
+      } else {
+        grossOrderMinor = subtotalNetMinor > 0 ? subtotalNetMinor : entryNetMinor;
+        netOrderMinor = 0;
+        returnedOrderMinor = grossOrderMinor;
+      }
+
+      returnedOrders.push({
+        id: o.id,
+        orderNumber: o.orderNumber,
+        waybillNumber: o.waybillNumber,
+        createdAt: o.createdAt.toISOString(),
+        recipientName: o.recipientName,
+        governorateNameAr: o.governorateNameAr,
+        shipmentStatus: o.shipmentStatus,
+        returnedValueMinor: returnedOrderMinor,
+        shippingLossMinor: Math.max(0, o.shippingFeeMinor - o.collectedTotalMinor),
+      });
     }
+
+    grossSalesMinor += grossOrderMinor;
+    returnedValueMinor += returnedOrderMinor;
+    netSalesMinor += netOrderMinor;
   }
+
+  const deliveredRevenueMinor = netSalesMinor;
+  const returnRatePct =
+    finalizedOrdersCount > 0
+      ? Number(((returnedOrdersAllCount / finalizedOrdersCount) * 100).toFixed(1))
+      : 0;
 
   const totalAdSpendMinor = adSpends.reduce((acc, s) => acc + s.amountMinor, 0);
   const operatingProfitBeforeAdsMinor =
-    deliveredRevenueMinor - cogsMinor - returnShippingLossMinor;
+    netSalesMinor - cogsMinor - returnShippingLossMinor;
   const finalNetProfitMinor = operatingProfitBeforeAdsMinor - totalAdSpendMinor;
   const finalNetMarginPct =
-    deliveredRevenueMinor > 0
-      ? Number(((finalNetProfitMinor / deliveredRevenueMinor) * 100).toFixed(1))
+    netSalesMinor > 0
+      ? Number(((finalNetProfitMinor / netSalesMinor) * 100).toFixed(1))
       : 0;
 
   const cpaMinor =
@@ -276,7 +397,7 @@ export async function getProfitReport({
       : null;
   const roas =
     totalAdSpendMinor > 0
-      ? Number((deliveredRevenueMinor / totalAdSpendMinor).toFixed(2))
+      ? Number((netSalesMinor / totalAdSpendMinor).toFixed(2))
       : null;
 
   const products: ProductProfitRow[] = Array.from(productMap.values())
@@ -294,6 +415,15 @@ export async function getProfitReport({
     range,
     from: bounds.fromLabel,
     to: bounds.toLabel,
+    finalizedOrdersCount,
+    grossSalesMinor,
+    returnedValueMinor,
+    returnedOrdersAllCount,
+    returnRatePct,
+    netSalesMinor,
+    partialDeliveredCount,
+    pickupFeeLossMinor,
+    returnedOrders,
     totalOrdersCount,
     deliveredOrdersCount,
     returnedOrdersCount,
