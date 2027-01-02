@@ -9,10 +9,11 @@ const bulkSchema = z.object({
     z.object({
       id: z.string().min(1),
       shippingFeeMinor: z.number().int().min(0),
-      estimatedDaysAr: z.string().trim().min(1),
+      estimatedDaysAr: z.string().trim().optional().default(""),
       isActive: z.boolean(),
     })
   ),
+  enableHighValueCodInsurance: z.boolean().optional(),
 });
 
 export async function PUT(req: Request) {
@@ -28,8 +29,8 @@ export async function PUT(req: Request) {
   const parsed = bulkSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "بيانات غير صالحة" }, { status: 400 });
 
-  await prisma.$transaction(
-    parsed.data.rows.map((r) =>
+  await prisma.$transaction([
+    ...parsed.data.rows.map((r) =>
       prisma.shippingGovernorate.update({
         where: { id: r.id },
         data: {
@@ -38,8 +39,24 @@ export async function PUT(req: Request) {
           isActive: r.isActive,
         },
       })
-    )
-  );
+    ),
+    ...(parsed.data.enableHighValueCodInsurance !== undefined
+      ? [
+          prisma.siteSetting.upsert({
+            where: { key: "shipping" },
+            update: {
+              group: "INVOICE",
+              valueJson: { enableHighValueCodInsurance: parsed.data.enableHighValueCodInsurance },
+            },
+            create: {
+              key: "shipping",
+              group: "INVOICE",
+              valueJson: { enableHighValueCodInsurance: parsed.data.enableHighValueCodInsurance },
+            },
+          }),
+        ]
+      : []),
+  ]);
   revalidateStorefront();
   return NextResponse.json({ ok: true, updated: parsed.data.rows.length });
 }

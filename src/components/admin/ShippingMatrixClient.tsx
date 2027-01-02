@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Save, Plus, CheckCircle2 } from "lucide-react";
+import { Save, Plus, CheckCircle2, ShieldCheck } from "lucide-react";
 
 interface GovRow {
   id: string;
@@ -11,19 +11,27 @@ interface GovRow {
   shippingFeeMinor: number;
   estimatedDaysAr: string;
   isActive: boolean;
+  sortOrder: number;
 }
 
-export default function ShippingMatrixClient({ initial }: { initial: GovRow[] }) {
+export default function ShippingMatrixClient({
+  initial,
+  initialCodInsurance,
+}: {
+  initial: GovRow[];
+  initialCodInsurance: boolean;
+}) {
   const [rows, setRows] = useState(
     initial.map((r) => ({ ...r, feeEgp: String(r.shippingFeeMinor / 100) }))
   );
+  const [codInsurance, setCodInsurance] = useState(initialCodInsurance);
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState("");
   const [showNew, setShowNew] = useState(false);
   const [newCode, setNewCode] = useState("");
   const [newNameAr, setNewNameAr] = useState("");
   const [newFee, setNewFee] = useState("85");
-  const [newDays, setNewDays] = useState("2-3 أيام");
+  const [newDays, setNewDays] = useState("");
 
   async function saveAll() {
     setSaving(true);
@@ -39,10 +47,11 @@ export default function ShippingMatrixClient({ initial }: { initial: GovRow[] })
             estimatedDaysAr: r.estimatedDaysAr,
             isActive: r.isActive,
           })),
+          enableHighValueCodInsurance: codInsurance,
         }),
       });
       if (res.ok) {
-        setSavedMsg("تم حفظ جميع أسعار الشحن وتحديث المتجر بنجاح!");
+        setSavedMsg("تم حفظ جميع أسعار الشحن وإعدادات التحصيل وتحديث المتجر بنجاح!");
       }
     } finally {
       setSaving(false);
@@ -58,24 +67,34 @@ export default function ShippingMatrixClient({ initial }: { initial: GovRow[] })
         code: newCode,
         nameAr: newNameAr,
         shippingFeeMinor: Math.round(Number(newFee) * 100),
-        estimatedDaysAr: newDays,
+        estimatedDaysAr: newDays || "-",
       }),
     });
     const data = await res.json();
     if (res.ok && data.governorate) {
-      setRows((prev) => [...prev, { ...data.governorate, feeEgp: String(data.governorate.shippingFeeMinor / 100) }]);
+      setRows((prev) => [
+        ...prev,
+        { ...data.governorate, feeEgp: String(data.governorate.shippingFeeMinor / 100) },
+      ]);
       setShowNew(false);
       setNewCode("");
       setNewNameAr("");
+      setNewDays("");
     }
   }
+
+  const activeCount = rows.filter((r) => r.isActive).length;
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-extrabold text-slate-900">أسعار الشحن لجميع محافظات مصر ({rows.length})</h2>
-          <p className="text-xs text-slate-500">أي تعديل هنا يظهر مباشرة في صفحة إتمام الطلب (Checkout).</p>
+          <h2 className="text-lg font-extrabold text-slate-900">
+            أسعار الشحن لجميع محافظات مصر ({activeCount} مفعل / {rows.length} إجمالي)
+          </h2>
+          <p className="text-xs text-slate-500">
+            مرتبة حسب جدول الشرقية إكسبريس — أي تعديل هنا يظهر مباشرة في صفحة إتمام الطلب (Checkout).
+          </p>
         </div>
         <div className="flex gap-2">
           <button
@@ -98,8 +117,43 @@ export default function ShippingMatrixClient({ initial }: { initial: GovRow[] })
         </div>
       </div>
 
+      {/* Optional High-Value COD Insurance Setting */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4 shadow-xs">
+        <div className="flex items-start gap-3">
+          <span className="w-9 h-9 rounded-xl bg-[#FDF3EE] text-[#B86B77] flex items-center justify-center shrink-0">
+            <ShieldCheck className="w-5 h-5" aria-hidden="true" />
+          </span>
+          <div>
+            <label htmlFor="cod-insurance-toggle" className="text-sm font-extrabold text-slate-900 cursor-pointer block">
+              تطبيق رسوم تأمين وتحصيل 1% على ما يزيد عن 2,000 ج.م
+            </label>
+            <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
+              اختياري (مغلق افتراضياً). مثال: طلب بقيمة 3,000 ج.م ← تُضاف رسوم تأمين 10 ج.م تلقائياً عند التفعيل.
+            </p>
+          </div>
+        </div>
+        <label className="inline-flex items-center gap-2.5 cursor-pointer shrink-0">
+          <input
+            id="cod-insurance-toggle"
+            type="checkbox"
+            checked={codInsurance}
+            onChange={(e) => setCodInsurance(e.target.checked)}
+            className="w-5 h-5 accent-[#B86B77] cursor-pointer"
+          />
+          <span
+            className={`px-3 py-1 rounded-full text-xs font-bold border ${
+              codInsurance
+                ? "bg-emerald-50 border-emerald-200 text-emerald-700"
+                : "bg-slate-100 border-slate-300 text-slate-600"
+            }`}
+          >
+            {codInsurance ? "مفعل" : "مغلق"}
+          </span>
+        </label>
+      </div>
+
       {savedMsg && (
-        <div className="flex items-center gap-2 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm font-bold">
+        <div role="status" className="flex items-center gap-2 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm font-bold">
           <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
           <span>{savedMsg}</span>
         </div>
@@ -128,16 +182,19 @@ export default function ShippingMatrixClient({ initial }: { initial: GovRow[] })
           <table className="w-full text-sm text-start">
             <thead className="bg-slate-900 text-white text-xs">
               <tr>
+                <th className="py-3 px-4 text-center font-bold w-14">#</th>
                 <th className="py-3 px-4 text-start font-bold">الكود</th>
                 <th className="py-3 px-4 text-start font-bold">المحافظة / المنطقة</th>
                 <th className="py-3 px-4 text-start font-bold">سعر الشحن (ج.م)</th>
-                <th className="py-3 px-4 text-start font-bold">مدة التوصيل</th>
                 <th className="py-3 px-4 text-center font-bold">الحالة</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {rows.map((r, idx) => (
-                <tr key={r.id} className="hover:bg-slate-50">
+                <tr key={r.id} className={`hover:bg-slate-50 ${!r.isActive ? "bg-slate-50/70 opacity-75" : ""}`}>
+                  <td className="py-2.5 px-4 text-center text-xs font-bold text-slate-400 tabular-nums">
+                    {idx + 1}
+                  </td>
                   <td className="py-2.5 px-4 font-mono text-xs font-bold text-slate-500">{r.code}</td>
                   <td className="py-2.5 px-4 font-bold text-slate-900">{r.nameAr}</td>
                   <td className="py-2.5 px-4">
@@ -150,20 +207,7 @@ export default function ShippingMatrixClient({ initial }: { initial: GovRow[] })
                       onChange={(e) =>
                         setRows((prev) => prev.map((x, i) => (i === idx ? { ...x, feeEgp: e.target.value } : x)))
                       }
-                      className="w-28 rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-bold tabular-nums"
-                    />
-                  </td>
-                  <td className="py-2.5 px-4">
-                    <input
-                      type="text"
-                      aria-label={`مدة توصيل ${r.nameAr}`}
-                      value={r.estimatedDaysAr}
-                      onChange={(e) =>
-                        setRows((prev) =>
-                          prev.map((x, i) => (i === idx ? { ...x, estimatedDaysAr: e.target.value } : x))
-                        )
-                      }
-                      className="w-36 rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
+                      className="w-28 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-bold text-slate-900 tabular-nums"
                     />
                   </td>
                   <td className="py-2.5 px-4 text-center">
@@ -173,7 +217,9 @@ export default function ShippingMatrixClient({ initial }: { initial: GovRow[] })
                         setRows((prev) => prev.map((x, i) => (i === idx ? { ...x, isActive: !x.isActive } : x)))
                       }
                       className={`px-3 py-1 rounded-full text-xs font-bold border ${
-                        r.isActive ? "bg-emerald-50 border-emerald-200 text-emerald-700" : "bg-slate-100 border-slate-300 text-slate-600"
+                        r.isActive
+                          ? "bg-emerald-50 border-emerald-200 text-emerald-700"
+                          : "bg-slate-100 border-slate-300 text-slate-600"
                       }`}
                     >
                       {r.isActive ? "مفعل" : "معطل"}

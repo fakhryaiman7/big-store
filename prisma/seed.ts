@@ -11,41 +11,41 @@ function hashPassword(password: string): string {
 }
 
 const GOVERNORATES = [
-  { code: "SHR", nameAr: "الشرقية", nameEn: "Sharqia", fee: 5000, daysAr: "1-2 يوم", daysEn: "1-2 days" },
-  { code: "CAI", nameAr: "القاهرة", nameEn: "Cairo", fee: 7500, daysAr: "1-2 يوم", daysEn: "1-2 days" },
-  { code: "GIZ", nameAr: "الجيزة", nameEn: "Giza", fee: 7500, daysAr: "1-2 يوم", daysEn: "1-2 days" },
-  {
-    code: "OUT",
-    nameAr: "أطراف القاهرة والجيزة (أكتوبر / حدائق الأهرام / الشروق / العاشر)",
-    nameEn: "Cairo & Giza Outskirts (October / Shorouk / 10th)",
-    fee: 8500,
-    daysAr: "2-3 أيام",
-    daysEn: "2-3 days",
-  },
-  { code: "ALX", nameAr: "الإسكندرية", nameEn: "Alexandria", fee: 7500, daysAr: "2-3 أيام", daysEn: "2-3 days" },
-  { code: "QLB", nameAr: "القليوبية", nameEn: "Qalyubia", fee: 6500, daysAr: "1-2 يوم", daysEn: "1-2 days" },
-  { code: "DKH", nameAr: "الدقهلية", nameEn: "Dakahlia", fee: 7000, daysAr: "2-3 أيام", daysEn: "2-3 days" },
-  { code: "GHR", nameAr: "الغربية", nameEn: "Gharbia", fee: 7500, daysAr: "2-3 أيام", daysEn: "2-3 days" },
-  { code: "MNF", nameAr: "المنوفية", nameEn: "Monufia", fee: 7000, daysAr: "2-3 أيام", daysEn: "2-3 days" },
-  { code: "BHR", nameAr: "البحيرة", nameEn: "Beheira", fee: 7500, daysAr: "2-3 أيام", daysEn: "2-3 days" },
-  { code: "KFS", nameAr: "كفر الشيخ", nameEn: "Kafr El Sheikh", fee: 7500, daysAr: "2-3 أيام", daysEn: "2-3 days" },
-  { code: "DMT", nameAr: "دمياط", nameEn: "Damietta", fee: 7500, daysAr: "2-3 أيام", daysEn: "2-3 days" },
-  { code: "PTS", nameAr: "بورسعيد", nameEn: "Port Said", fee: 7500, daysAr: "2-3 أيام", daysEn: "2-3 days" },
-  { code: "ISM", nameAr: "الإسماعيلية", nameEn: "Ismailia", fee: 7500, daysAr: "2-3 أيام", daysEn: "2-3 days" },
-  { code: "SUZ", nameAr: "السويس", nameEn: "Suez", fee: 7500, daysAr: "2-3 أيام", daysEn: "2-3 days" },
-  { code: "FYM", nameAr: "الفيوم", nameEn: "Faiyum", fee: 8500, daysAr: "2-4 أيام", daysEn: "2-4 days" },
-  { code: "BNS", nameAr: "بني سويف", nameEn: "Beni Suef", fee: 8500, daysAr: "2-4 أيام", daysEn: "2-4 days" },
-  { code: "MNY", nameAr: "المنيا", nameEn: "Minya", fee: 9000, daysAr: "3-4 أيام", daysEn: "3-4 days" },
-  { code: "AST", nameAr: "أسيوط", nameEn: "Asyut", fee: 9000, daysAr: "3-4 أيام", daysEn: "3-4 days" },
-  { code: "SOH", nameAr: "سوهاج", nameEn: "Sohag", fee: 9000, daysAr: "3-4 أيام", daysEn: "3-4 days" },
-  { code: "QNA", nameAr: "قنا", nameEn: "Qena", fee: 9000, daysAr: "3-5 أيام", daysEn: "3-5 days" },
-  { code: "LXR", nameAr: "الأقصر", nameEn: "Luxor", fee: 9500, daysAr: "3-5 أيام", daysEn: "3-5 days" },
-  { code: "ASW", nameAr: "أسوان", nameEn: "Aswan", fee: 10000, daysAr: "3-5 أيام", daysEn: "3-5 days" },
-  { code: "RDS", nameAr: "البحر الأحمر", nameEn: "Red Sea", fee: 12000, daysAr: "3-5 أيام", daysEn: "3-5 days" },
-  { code: "MTR", nameAr: "مطروح", nameEn: "Matrouh", fee: 11000, daysAr: "3-5 أيام", daysEn: "3-5 days" },
-  { code: "WGD", nameAr: "الوادي الجديد", nameEn: "New Valley", fee: 12000, daysAr: "4-6 أيام", daysEn: "4-6 days" },
-  { code: "NSN", nameAr: "شمال سيناء", nameEn: "North Sinai", fee: 13000, daysAr: "4-6 أيام", daysEn: "4-6 days" },
-  { code: "SSN", nameAr: "جنوب سيناء (شرم الشيخ / دهب)", nameEn: "South Sinai (Sharm / Dahab)", fee: 14000, daysAr: "3-5 أيام", daysEn: "3-5 days" },
+  // 50 EGP (5000)
+  { code: "SHR", nameAr: "الشرقية", nameEn: "Sharqia", fee: 5000, daysAr: "", daysEn: "", isActive: true, sortOrder: 1 },
+  // 75 EGP (7500)
+  { code: "CAI", nameAr: "القاهرة", nameEn: "Cairo", fee: 7500, daysAr: "", daysEn: "", isActive: true, sortOrder: 2 },
+  { code: "GIZ", nameAr: "الجيزة", nameEn: "Giza", fee: 7500, daysAr: "", daysEn: "", isActive: true, sortOrder: 3 },
+  { code: "ALX", nameAr: "الإسكندرية", nameEn: "Alexandria", fee: 7500, daysAr: "", daysEn: "", isActive: true, sortOrder: 4 },
+  { code: "PTS", nameAr: "بورسعيد", nameEn: "Port Said", fee: 7500, daysAr: "", daysEn: "", isActive: true, sortOrder: 5 },
+  { code: "SUZ", nameAr: "السويس", nameEn: "Suez", fee: 7500, daysAr: "", daysEn: "", isActive: true, sortOrder: 6 },
+  { code: "ISM", nameAr: "الإسماعيلية", nameEn: "Ismailia", fee: 7500, daysAr: "", daysEn: "", isActive: true, sortOrder: 7 },
+  { code: "DMT", nameAr: "دمياط", nameEn: "Damietta", fee: 7500, daysAr: "", daysEn: "", isActive: true, sortOrder: 8 },
+  { code: "DKH", nameAr: "الدقهلية", nameEn: "Dakahlia", fee: 7500, daysAr: "", daysEn: "", isActive: true, sortOrder: 9 },
+  { code: "KFS", nameAr: "كفر الشيخ", nameEn: "Kafr El Sheikh", fee: 7500, daysAr: "", daysEn: "", isActive: true, sortOrder: 10 },
+  { code: "GHR", nameAr: "الغربية", nameEn: "Gharbia", fee: 7500, daysAr: "", daysEn: "", isActive: true, sortOrder: 11 },
+  { code: "MNF", nameAr: "المنوفية", nameEn: "Monufia", fee: 7500, daysAr: "", daysEn: "", isActive: true, sortOrder: 12 },
+  { code: "QLB", nameAr: "القليوبية", nameEn: "Qalyubia", fee: 7500, daysAr: "", daysEn: "", isActive: true, sortOrder: 13 },
+  { code: "BHR", nameAr: "البحيرة", nameEn: "Beheira", fee: 7500, daysAr: "", daysEn: "", isActive: true, sortOrder: 14 },
+  // 85 EGP (8500)
+  { code: "OUT", nameAr: "أطراف القاهرة والجيزة", nameEn: "Cairo & Giza Outskirts", fee: 8500, daysAr: "", daysEn: "", isActive: true, sortOrder: 15 },
+  // 90 EGP (9000)
+  { code: "FYM", nameAr: "الفيوم", nameEn: "Faiyum", fee: 9000, daysAr: "", daysEn: "", isActive: true, sortOrder: 16 },
+  { code: "BNS", nameAr: "بني سويف", nameEn: "Beni Suef", fee: 9000, daysAr: "", daysEn: "", isActive: true, sortOrder: 17 },
+  { code: "MNY", nameAr: "المنيا", nameEn: "Minya", fee: 9000, daysAr: "", daysEn: "", isActive: true, sortOrder: 18 },
+  { code: "AST", nameAr: "أسيوط", nameEn: "Asyut", fee: 9000, daysAr: "", daysEn: "", isActive: true, sortOrder: 19 },
+  { code: "SOH", nameAr: "سوهاج", nameEn: "Sohag", fee: 9000, daysAr: "", daysEn: "", isActive: true, sortOrder: 20 },
+  { code: "QNA", nameAr: "قنا", nameEn: "Qena", fee: 9000, daysAr: "", daysEn: "", isActive: true, sortOrder: 21 },
+  { code: "LXR", nameAr: "الأقصر", nameEn: "Luxor", fee: 9000, daysAr: "", daysEn: "", isActive: true, sortOrder: 22 },
+  { code: "ASW", nameAr: "أسوان", nameEn: "Aswan", fee: 9000, daysAr: "", daysEn: "", isActive: true, sortOrder: 23 },
+  // 140 EGP (14000)
+  { code: "RDS", nameAr: "الغردقة (البحر الأحمر)", nameEn: "Hurghada / Red Sea", fee: 14000, daysAr: "", daysEn: "", isActive: true, sortOrder: 24 },
+  { code: "SSN", nameAr: "شرم الشيخ (جنوب سيناء)", nameEn: "Sharm El Sheikh / South Sinai", fee: 14000, daysAr: "", daysEn: "", isActive: true, sortOrder: 25 },
+  { code: "WGD", nameAr: "الوادي الجديد", nameEn: "New Valley", fee: 14000, daysAr: "", daysEn: "", isActive: true, sortOrder: 26 },
+  { code: "NCS", nameAr: "الساحل الشمالي", nameEn: "North Coast", fee: 14000, daysAr: "", daysEn: "", isActive: true, sortOrder: 27 },
+  { code: "MTR", nameAr: "مرسى مطروح", nameEn: "Marsa Matrouh", fee: 14000, daysAr: "", daysEn: "", isActive: true, sortOrder: 28 },
+  // Inactive by default
+  { code: "NSN", nameAr: "شمال سيناء", nameEn: "North Sinai", fee: 14000, daysAr: "", daysEn: "", isActive: false, sortOrder: 99 },
 ];
 
 async function main() {
@@ -77,10 +77,9 @@ async function main() {
   });
   console.log("Users seeded:", admin.email, customer.email);
 
-  // 2. Shipping Governorates (27 + Outskirts = 28)
+  // 2. Shipping Governorates (28 active Sharqia Express rates + North Sinai inactive)
   const govMap = new Map<string, { id: string; nameAr: string; fee: number }>();
-  for (let i = 0; i < GOVERNORATES.length; i++) {
-    const g = GOVERNORATES[i];
+  for (const g of GOVERNORATES) {
     const row = await prisma.shippingGovernorate.upsert({
       where: { code: g.code },
       update: {
@@ -89,7 +88,8 @@ async function main() {
         shippingFeeMinor: g.fee,
         estimatedDaysAr: g.daysAr,
         estimatedDaysEn: g.daysEn,
-        sortOrder: i,
+        isActive: g.isActive,
+        sortOrder: g.sortOrder,
       },
       create: {
         code: g.code,
@@ -98,8 +98,8 @@ async function main() {
         shippingFeeMinor: g.fee,
         estimatedDaysAr: g.daysAr,
         estimatedDaysEn: g.daysEn,
-        isActive: true,
-        sortOrder: i,
+        isActive: g.isActive,
+        sortOrder: g.sortOrder,
       },
     });
     govMap.set(g.code, { id: row.id, nameAr: row.nameAr, fee: row.shippingFeeMinor });

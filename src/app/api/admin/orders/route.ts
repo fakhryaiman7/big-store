@@ -2,7 +2,12 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAdminApi } from "@/lib/auth";
-import { calculateCouponDiscount, calculateProductPackTotal } from "@/lib/pricing";
+import {
+  calculateCodInsuranceFeeMinor,
+  calculateCouponDiscount,
+  calculateProductPackTotal,
+} from "@/lib/pricing";
+import { getSiteSettings } from "@/lib/cms";
 import type { OrderSource, Prisma, ShipmentStatus } from "@prisma/client";
 
 const VALID_SOURCES = new Set<OrderSource>(["WEBSITE", "MESSENGER", "FACEBOOK", "PHONE"]);
@@ -93,6 +98,7 @@ export async function POST(req: Request) {
   }
 
   const data = parsed.data;
+  const settings = await getSiteSettings();
 
   try {
     const order = await prisma.$transaction(
@@ -243,14 +249,23 @@ export async function POST(req: Request) {
             })
           : null;
 
-        const shippingFeeMinor =
-          data.shippingFeeMinorOverride !== undefined && data.shippingFeeMinorOverride !== null
-            ? data.shippingFeeMinorOverride
-            : gov.shippingFeeMinor;
+        const productNetMinor = Math.max(0, subtotalMinor - discountMinor);
+        const hasOverride =
+          data.shippingFeeMinorOverride !== undefined && data.shippingFeeMinorOverride !== null;
+        const baseShippingFeeMinor = hasOverride
+          ? data.shippingFeeMinorOverride!
+          : gov.shippingFeeMinor;
+        const codInsuranceFeeMinor =
+          !hasOverride && data.shippingPayer === "RECIPIENT"
+            ? calculateCodInsuranceFeeMinor(
+                productNetMinor + baseShippingFeeMinor,
+                settings.shipping.enableHighValueCodInsurance
+              )
+            : 0;
+        const shippingFeeMinor = baseShippingFeeMinor + codInsuranceFeeMinor;
 
         const entryTotalMinor =
-          Math.max(0, subtotalMinor - discountMinor) +
-          (data.shippingPayer === "RECIPIENT" ? shippingFeeMinor : 0);
+          productNetMinor + (data.shippingPayer === "RECIPIENT" ? shippingFeeMinor : 0);
 
         const randomSuffix = Math.floor(100000 + Math.random() * 900000);
         const count = await tx.order.count();

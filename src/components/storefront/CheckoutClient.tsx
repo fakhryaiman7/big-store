@@ -3,9 +3,10 @@
 import { useState, useMemo, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ShieldCheck, Tag, Truck, CheckCircle2 } from "lucide-react";
+import { ShieldCheck, Tag, CheckCircle2 } from "lucide-react";
 import { useCart } from "./CartContext";
 import { formatEgp, type Locale } from "@/lib/format";
+import { calculateCodInsuranceFeeMinor } from "@/lib/pricing";
 import { trackMetaEvent } from "@/lib/meta-pixel";
 
 interface GovItem {
@@ -29,11 +30,13 @@ export default function CheckoutClient({
   defaultAddress,
   governorates,
   locale,
+  enableHighValueCodInsurance = false,
 }: {
   user: { name: string; phone: string };
   defaultAddress: DefaultAddr | null;
   governorates: GovItem[];
   locale: Locale;
+  enableHighValueCodInsurance?: boolean;
 }) {
   const router = useRouter();
   const { items, subtotalMinor, bundleSavingsMinor, clearCart } = useCart();
@@ -67,7 +70,12 @@ export default function CheckoutClient({
 
   const shippingFeeMinor = selectedGov?.shippingFeeMinor ?? 0;
   const discountMinor = appliedCoupon?.discountMinor ?? 0;
-  const grandTotalMinor = Math.max(0, subtotalMinor - discountMinor) + shippingFeeMinor;
+  const productNetMinor = Math.max(0, subtotalMinor - discountMinor);
+  const codInsuranceFeeMinor = calculateCodInsuranceFeeMinor(
+    productNetMinor + shippingFeeMinor,
+    enableHighValueCodInsurance
+  );
+  const grandTotalMinor = productNetMinor + shippingFeeMinor + codInsuranceFeeMinor;
 
   const checkoutTrackedRef = useRef(false);
   useEffect(() => {
@@ -245,16 +253,6 @@ export default function CheckoutClient({
                     </option>
                   ))}
                 </select>
-                {selectedGov && (
-                  <p className="flex items-center gap-1 text-xs text-[#B86B77] font-semibold mt-1">
-                    <Truck className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>
-                      {locale === "ar"
-                        ? `التوصيل خلال ${selectedGov.estimatedDaysAr}`
-                        : `Estimated delivery: ${selectedGov.estimatedDaysEn}`}
-                    </span>
-                  </p>
-                )}
               </div>
             </div>
 
@@ -404,6 +402,18 @@ export default function CheckoutClient({
                 <span>{locale === "ar" ? "مصاريف الشحن" : "Shipping"}</span>
                 <span className="font-bold text-[#1C1917]">{formatEgp(shippingFeeMinor, locale)}</span>
               </div>
+              {codInsuranceFeeMinor > 0 && (
+                <div className="flex justify-between text-[#6B6560]">
+                  <span>
+                    {locale === "ar"
+                      ? "رسوم تأمين وتحصيل (1% فوق 2,000 ج.م)"
+                      : "COD Insurance Fee (1% over 2,000 EGP)"}
+                  </span>
+                  <span className="font-bold text-[#1C1917]">
+                    {formatEgp(codInsuranceFeeMinor, locale)}
+                  </span>
+                </div>
+              )}
               <div className="flex justify-between pt-3 border-t border-[#F0E6E2] text-base">
                 <span className="font-extrabold text-[#1C1917]">
                   {locale === "ar" ? "الإجمالي عند الاستلام" : "Total on Delivery"}

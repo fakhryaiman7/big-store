@@ -103,6 +103,13 @@ export function calculateCouponDiscount(
   return { valid: true, discountMinor };
 }
 
+export const COD_INSURANCE_THRESHOLD_MINOR = 200000; // 2,000 EGP
+
+export function calculateCodInsuranceFeeMinor(codBaseMinor: number, enabled: boolean): number {
+  if (!enabled || codBaseMinor <= COD_INSURANCE_THRESHOLD_MINOR) return 0;
+  return Math.round((codBaseMinor - COD_INSURANCE_THRESHOLD_MINOR) * 0.01);
+}
+
 export function calculateOrderNetSettlement(order: {
   collectedTotalMinor: number;
   shippingFeeMinor: number;

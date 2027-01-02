@@ -1,13 +1,14 @@
 import { prisma } from "@/lib/prisma";
 import { requireUserRedirect } from "@/lib/auth";
 import { getLocale } from "@/lib/i18n";
+import { getSiteSettings } from "@/lib/cms";
 import CheckoutClient from "@/components/storefront/CheckoutClient";
 
 export const dynamic = "force-dynamic";
 
 export default async function CheckoutPage() {
   const session = await requireUserRedirect("/checkout");
-  const [locale, governorates, defaultAddress] = await Promise.all([
+  const [locale, governorates, defaultAddress, settings] = await Promise.all([
     getLocale(),
     prisma.shippingGovernorate.findMany({
       where: { isActive: true },
@@ -17,6 +18,7 @@ export default async function CheckoutPage() {
       where: { userId: session.userId },
       orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }],
     }),
+    getSiteSettings(),
   ]);
 
   return (
@@ -34,6 +36,7 @@ export default async function CheckoutPage() {
       }
       governorates={governorates}
       locale={locale}
+      enableHighValueCodInsurance={settings.shipping.enableHighValueCodInsurance}
     />
   );
 }

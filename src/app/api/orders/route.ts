@@ -3,7 +3,12 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAuthApi } from "@/lib/auth";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
-import { calculateCouponDiscount, calculateProductPackTotal } from "@/lib/pricing";
+import {
+  calculateCodInsuranceFeeMinor,
+  calculateCouponDiscount,
+  calculateProductPackTotal,
+} from "@/lib/pricing";
+import { getSiteSettings } from "@/lib/cms";
 import { PUBLIC_ORDER_ITEM_SELECT } from "@/lib/public-selects";
 
 const createOrderSchema = z.object({
@@ -55,6 +60,7 @@ export async function POST(req: Request) {
   }
 
   const data = parsed.data;
+  const settings = await getSiteSettings();
 
   try {
     const order = await prisma.$transaction(async (tx) => {
@@ -204,8 +210,14 @@ export async function POST(req: Request) {
         appliedCouponCode = coupon.code;
       }
 
-      const shippingFeeMinor = gov.shippingFeeMinor;
-      const entryTotalMinor = Math.max(0, subtotalMinor - discountMinor) + shippingFeeMinor;
+      const baseShippingFeeMinor = gov.shippingFeeMinor;
+      const productNetMinor = Math.max(0, subtotalMinor - discountMinor);
+      const codInsuranceFeeMinor = calculateCodInsuranceFeeMinor(
+        productNetMinor + baseShippingFeeMinor,
+        settings.shipping.enableHighValueCodInsurance
+      );
+      const shippingFeeMinor = baseShippingFeeMinor + codInsuranceFeeMinor;
+      const entryTotalMinor = productNetMinor + shippingFeeMinor;
 
       // Sequential order number & waybill number
       const randomSuffix = Math.floor(100000 + Math.random() * 900000);

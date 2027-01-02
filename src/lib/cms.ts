@@ -98,6 +98,10 @@ export interface InvoiceSettings {
   defaultPaidTo: string;
 }
 
+export interface ShippingSettings {
+  enableHighValueCodInsurance: boolean;
+}
+
 export interface AllSiteSettings {
   brand: BrandSettings;
   announcement: AnnouncementSettings;
@@ -106,6 +110,7 @@ export interface AllSiteSettings {
   contact: ContactSettings;
   footer: FooterSettings;
   invoice: InvoiceSettings;
+  shipping: ShippingSettings;
 }
 
 export const DEFAULT_SITE_SETTINGS: AllSiteSettings = {
@@ -222,6 +227,9 @@ export const DEFAULT_SITE_SETTINGS: AllSiteSettings = {
     defaultPaidFrom: "من الشركة",
     defaultPaidTo: "للعميل",
   },
+  shipping: {
+    enableHighValueCodInsurance: false,
+  },
 };
 
 export const SETTING_KEY_META: Record<keyof AllSiteSettings, { key: string; group: SettingGroup }> = {
@@ -232,6 +240,7 @@ export const SETTING_KEY_META: Record<keyof AllSiteSettings, { key: string; grou
   contact: { key: "contact", group: "CONTACT" },
   footer: { key: "footer", group: "FOOTER" },
   invoice: { key: "invoice", group: "INVOICE" },
+  shipping: { key: "shipping", group: "INVOICE" },
 };
 
 export const CONTACT_SETTING_KEYS: ReadonlyArray<keyof ContactSettings> = [
@@ -286,6 +295,7 @@ export async function getSiteSettings(): Promise<AllSiteSettings> {
       contact: mergeContactSection(DEFAULT_SITE_SETTINGS.contact, map.get("contact")),
       footer: mergeSection(DEFAULT_SITE_SETTINGS.footer, map.get("footer")),
       invoice: mergeSection(DEFAULT_SITE_SETTINGS.invoice, map.get("invoice")),
+      shipping: mergeSection(DEFAULT_SITE_SETTINGS.shipping, map.get("shipping")),
     };
   } catch {
     return DEFAULT_SITE_SETTINGS;
