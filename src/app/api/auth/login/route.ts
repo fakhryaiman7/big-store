@@ -5,9 +5,25 @@ import { createSession, verifyPassword } from "@/lib/auth";
 import { clearRateLimit, getClientIp, isRateLimited, recordRateLimitHit } from "@/lib/rate-limit";
 
 const loginSchema = z.object({
-  email: z.string().trim().email("البريد الإلكتروني غير صحيح").toLowerCase(),
-  password: z.string().min(1, "كلمة المرور مطلوبة"),
+  email: z
+    .string({ error: "من فضلك أدخل البريد الإلكتروني" })
+    .trim()
+    .min(1, "من فضلك أدخل البريد الإلكتروني")
+    .max(150, "البريد الإلكتروني غير صحيح")
+    .email("البريد الإلكتروني غير صحيح")
+    .toLowerCase(),
+  password: z
+    .string({ error: "كلمة المرور مطلوبة" })
+    .min(1, "كلمة المرور مطلوبة")
+    .max(200, "كلمة المرور غير صالحة"),
 });
+
+function formatLocalizedError(message?: string): string {
+  if (!message || !/[\u0600-\u06FF]/.test(message)) {
+    return "من فضلك راجع البيانات المدخلة وحاول مرة أخرى";
+  }
+  return message;
+}
 
 const WINDOW_SECONDS = 15 * 60; // 15 minutes
 const MAX_FAILS_PER_USER = 5;
@@ -27,7 +43,7 @@ export async function POST(req: Request) {
   const parsed = loginSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || "بيانات غير صحيحة" },
+      { error: formatLocalizedError(parsed.error.issues[0]?.message) },
       { status: 400 }
     );
   }

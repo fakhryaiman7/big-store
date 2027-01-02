@@ -5,11 +5,38 @@ import { createSession, hashPassword } from "@/lib/auth";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 const registerSchema = z.object({
-  name: z.string().trim().min(2, "الاسم مطلوب").max(100),
-  email: z.string().trim().email("البريد الإلكتروني غير صحيح").toLowerCase(),
-  phone: z.string().trim().min(8, "رقم الهاتف غير صحيح").max(20),
-  password: z.string().min(6, "كلمة المرور يجب أن لا تقل عن 6 أحرف").max(100),
+  name: z
+    .string({ error: "من فضلك أدخل الاسم بالكامل" })
+    .trim()
+    .min(2, "الاسم يجب أن يكون حرفين على الأقل")
+    .max(100, "الاسم طويل جداً (الحد الأقصى 100 حرف)"),
+  email: z
+    .string({ error: "من فضلك أدخل البريد الإلكتروني" })
+    .trim()
+    .min(1, "من فضلك أدخل البريد الإلكتروني")
+    .max(150, "البريد الإلكتروني طويل جداً")
+    .email("البريد الإلكتروني غير صحيح")
+    .toLowerCase(),
+  phone: z
+    .string({ error: "من فضلك أدخل رقم موبايل مصري صحيح (11 رقم)" })
+    .trim()
+    .transform((v) => v.replace(/[\s-]+/g, ""))
+    .refine(
+      (v) => /^(?:\+?20|0020)?0?1[0125]\d{8}$/.test(v),
+      "من فضلك أدخل رقم موبايل مصري صحيح (11 رقم)"
+    ),
+  password: z
+    .string({ error: "من فضلك أدخل كلمة المرور" })
+    .min(6, "كلمة المرور يجب أن تكون 6 أحرف على الأقل")
+    .max(100, "كلمة المرور طويلة جداً (الحد الأقصى 100 حرف)"),
 });
+
+function formatLocalizedError(message?: string): string {
+  if (!message || !/[\u0600-\u06FF]/.test(message)) {
+    return "من فضلك راجع البيانات المدخلة وحاول مرة أخرى";
+  }
+  return message;
+}
 
 export async function POST(req: Request) {
   const ip = getClientIp(req);
@@ -31,7 +58,7 @@ export async function POST(req: Request) {
   const parsed = registerSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || "بيانات غير صحيحة" },
+      { error: formatLocalizedError(parsed.error.issues[0]?.message) },
       { status: 400 }
     );
   }

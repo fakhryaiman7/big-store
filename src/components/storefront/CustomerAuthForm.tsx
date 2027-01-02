@@ -107,24 +107,6 @@ export default function CustomerAuthForm({ mode }: { mode: "login" | "register" 
             </div>
           )}
 
-          <div>
-            <label htmlFor="auth-email" className="block text-sm font-bold text-[#1C1917] mb-1.5">
-              البريد الإلكتروني
-            </label>
-            <input
-              id="auth-email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              spellCheck={false}
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="name@example.com"
-              className="w-full rounded-xl border border-[#E5D5CF] bg-white px-4 py-2.5 text-sm focus:border-[#B86B77] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B86B77]/30"
-            />
-          </div>
-
           {mode === "register" && (
             <div>
               <label htmlFor="auth-phone" className="block text-sm font-bold text-[#1C1917] mb-1.5">
@@ -134,16 +116,36 @@ export default function CustomerAuthForm({ mode }: { mode: "login" | "register" 
                 id="auth-phone"
                 name="phone"
                 type="tel"
-                autoComplete="tel"
                 inputMode="tel"
+                autoComplete="tel"
+                dir="ltr"
                 required
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                placeholder="010xxxxxxxx…"
-                className="w-full rounded-xl border border-[#E5D5CF] bg-white px-4 py-2.5 text-sm focus:border-[#B86B77] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B86B77]/30"
+                placeholder="010xxxxxxxx"
+                className="w-full rounded-xl border border-[#E5D5CF] bg-white px-4 py-2.5 text-sm text-start focus:border-[#B86B77] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B86B77]/30"
               />
             </div>
           )}
+
+          <div>
+            <label htmlFor="auth-email" className="block text-sm font-bold text-[#1C1917] mb-1.5">
+              البريد الإلكتروني
+            </label>
+            <input
+              id="auth-email"
+              name="email"
+              type="email"
+              autoComplete="username email"
+              spellCheck={false}
+              dir="ltr"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="name@example.com"
+              className="w-full rounded-xl border border-[#E5D5CF] bg-white px-4 py-2.5 text-sm text-start focus:border-[#B86B77] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B86B77]/30"
+            />
+          </div>
 
           <div>
             <div className="flex items-center justify-between mb-1.5">
