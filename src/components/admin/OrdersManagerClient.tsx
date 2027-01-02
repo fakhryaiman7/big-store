@@ -32,6 +32,7 @@ interface OrderRow {
   recipientName: string;
   recipientPhone: string;
   recipientPhoneAlt: string | null;
+  governorateId?: string | null;
   governorateNameAr: string;
   areaCity: string;
   addressLine: string;
@@ -112,6 +113,46 @@ export default function OrdersManagerClient({
       openDrawer(found);
     }
   }, [initialOpenOrderId, orders]);
+
+  function handleShipmentStatusChange(next: ShipmentStatus) {
+    setShipmentStatus(next);
+    if (!activeOrder) return;
+
+    const matchedGov = governorates.find(
+      (g) =>
+        (activeOrder.governorateId && g.id === activeOrder.governorateId) ||
+        g.nameAr === activeOrder.governorateNameAr
+    );
+    const fallbackShipMinor =
+      activeOrder.shippingFeeMinor > 0
+        ? activeOrder.shippingFeeMinor
+        : matchedGov?.shippingFeeMinor ?? 0;
+
+    if (next === "RETURNED" || next === "RETURNED_TO_SENDER") {
+      setCollectedEgp("0");
+      if (Number(shippingEgp || 0) <= 0 && fallbackShipMinor > 0) {
+        setShippingEgp(String(fallbackShipMinor / 100));
+      }
+      return;
+    }
+
+    if (next === "CANCELLED") {
+      setCollectedEgp("0");
+      setShippingEgp("0");
+      return;
+    }
+
+    if (next === "DELIVERED") {
+      if (Number(collectedEgp || 0) <= 0) {
+        const entryFallback =
+          Number(entryEgp || 0) > 0 ? entryEgp : String(activeOrder.entryTotalMinor / 100);
+        setCollectedEgp(entryFallback);
+      }
+      if (Number(shippingEgp || 0) <= 0 && fallbackShipMinor > 0) {
+        setShippingEgp(String(fallbackShipMinor / 100));
+      }
+    }
+  }
 
   function openDrawer(order: OrderRow) {
     setActiveOrder(order);
@@ -571,41 +612,63 @@ export default function OrdersManagerClient({
 
               {/* 3. Order Net Profit (Admin-Only) */}
               {(() => {
+                const collectedMinorPreview = Math.max(0, Math.round(Number(collectedEgp || 0) * 100));
+                const shippingMinorPreview = Math.max(0, Math.round(Number(shippingEgp || 0) * 100));
+
+                if (shipmentStatus === "RETURNED" || shipmentStatus === "RETURNED_TO_SENDER") {
+                  const lossMinor = Math.max(0, shippingMinorPreview - collectedMinorPreview);
+                  const hasLoss = lossMinor > 0;
+                  return (
+                    <div
+                      data-testid="order-drawer-profit-banner"
+                      className={`rounded-xl border p-4 text-sm flex flex-wrap items-center justify-between gap-2 tabular-nums ${
+                        hasLoss
+                          ? "bg-rose-50 border-rose-200 text-rose-950"
+                          : "bg-slate-100 border-slate-200 text-slate-800"
+                      }`}
+                    >
+                      <span className="font-extrabold">
+                        طلب مرتجع — خسارة الشحن:{" "}
+                        <span className={hasLoss ? "text-rose-700" : "text-slate-700"}>
+                          {hasLoss ? `-${formatEgp(lossMinor, "ar")}` : "0 ج.م"}
+                        </span>
+                      </span>
+                      <span className="px-2.5 py-0.5 rounded-full bg-white border border-slate-200 text-xs font-bold text-slate-800">
+                        {hasLoss ? "خسارة مرتجع" : "مرتجع — تم تحصيل الشحن"}
+                      </span>
+                    </div>
+                  );
+                }
+
+                if (shipmentStatus === "CANCELLED") {
+                  return (
+                    <div
+                      data-testid="order-drawer-profit-banner"
+                      className="rounded-xl border border-slate-200 bg-slate-100 text-slate-800 p-4 text-sm flex flex-wrap items-center justify-between gap-2 tabular-nums"
+                    >
+                      <span className="font-extrabold">طلب ملغي — صافي الربح: 0 ج.م</span>
+                      <span className="px-2.5 py-0.5 rounded-full bg-white border border-slate-200 text-xs font-bold text-slate-700">
+                        ملغي
+                      </span>
+                    </div>
+                  );
+                }
+
                 const orderRevenueMinor = Math.max(0, activeOrder.subtotalMinor - activeOrder.discountMinor);
                 const orderCogsMinor = activeOrder.items.reduce(
                   (acc, it) => acc + it.unitCostMinor * it.quantity,
                   0
                 );
-                const collectedMinorPreview = Math.round(Number(collectedEgp || 0) * 100);
-                const shippingMinorPreview = Math.round(Number(shippingEgp || 0) * 100);
-                const isUncollectedReturn =
-                  (shipmentStatus === "RETURNED" || shipmentStatus === "RETURNED_TO_SENDER") &&
-                  collectedMinorPreview === 0;
-                const orderNetMinor = isUncollectedReturn
-                  ? -shippingMinorPreview
-                  : orderRevenueMinor - orderCogsMinor;
-                const statusBadge = isUncollectedReturn
-                  ? "خسارة مرتجع"
-                  : activeOrder.shipmentStatus === "DELIVERED"
-                  ? "محقق (تم التسليم)"
-                  : "متوقع عند التسليم";
+                const orderNetMinor = orderRevenueMinor - orderCogsMinor;
+                const statusBadge =
+                  shipmentStatus === "DELIVERED"
+                    ? "محقق (تم التسليم)"
+                    : "متوقع عند التسليم";
                 const positive = orderNetMinor >= 0;
 
-                const courierExportHref = (() => {
-    const qs = new URLSearchParams();
-    if (selectedIds.length > 0) {
-      qs.set("ids", selectedIds.join(","));
-    } else {
-      if (statusFilter) qs.set("status", statusFilter);
-      if (sourceFilter) qs.set("source", sourceFilter);
-      if (q.trim()) qs.set("q", q.trim());
-    }
-    const str = qs.toString();
-    return `/api/admin/orders/courier-export${str ? `?${str}` : ""}`;
-  })();
-
-  return (
+                return (
                   <div
+                    data-testid="order-drawer-profit-banner"
                     className={`rounded-xl border p-4 space-y-2.5 text-sm ${
                       positive
                         ? "bg-emerald-50 border-emerald-200 text-emerald-950"
@@ -704,14 +767,7 @@ export default function OrdersManagerClient({
                       <select
                         id="ord-status"
                         value={shipmentStatus}
-                        onChange={(e) => {
-                          const next = e.target.value as ShipmentStatus;
-                          setShipmentStatus(next);
-                          if (next === "CANCELLED" || next === "RETURNED_TO_SENDER") {
-                            setCollectedEgp("0");
-                            setShippingEgp("0");
-                          }
-                        }}
+                        onChange={(e) => handleShipmentStatusChange(e.target.value as ShipmentStatus)}
                         className="w-full appearance-none rounded-xl border border-slate-300 bg-white ps-3.5 pe-9 py-2.5 text-sm font-semibold text-slate-900"
                       >
                         {ALL_SHIPMENT_STATUSES.map((st) => (
