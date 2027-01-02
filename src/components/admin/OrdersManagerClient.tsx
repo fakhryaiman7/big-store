@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Search, Download, X, Save, Plus } from "lucide-react";
+import { Search, Download, X, Save, Plus, Copy, Check, ChevronDown } from "lucide-react";
 import {
   ALL_ORDER_SOURCES,
   ALL_SHIPMENT_STATUSES,
@@ -38,6 +38,7 @@ interface OrderRow {
   shipmentStatus: ShipmentStatus;
   subtotalMinor: number;
   discountMinor: number;
+  couponCode: string | null;
   entryTotalMinor: number;
   collectedTotalMinor: number;
   shippingFeeMinor: number;
@@ -51,6 +52,7 @@ interface OrderRow {
     size: string;
     colorNameAr: string;
     quantity: number;
+    unitPriceMinor: number;
     unitCostMinor: number;
     lineTotalMinor: number;
     imageUrl: string | null;
@@ -76,6 +78,7 @@ export default function OrdersManagerClient({
   const [manualOpen, setManualOpen] = useState(false);
   const [activeOrder, setActiveOrder] = useState<OrderRow | null>(null);
   const [saving, setSaving] = useState(false);
+  const [copiedPhone, setCopiedPhone] = useState(false);
 
   // Drawer editable fields
   const [waybillNumber, setWaybillNumber] = useState("");
@@ -90,6 +93,7 @@ export default function OrdersManagerClient({
 
   function openDrawer(order: OrderRow) {
     setActiveOrder(order);
+    setCopiedPhone(false);
     setWaybillNumber(order.waybillNumber ?? "");
     setMerchantCode(order.merchantCode ?? "");
     setPickupReceiptNumber(order.pickupReceiptNumber ?? "");
@@ -266,55 +270,193 @@ export default function OrdersManagerClient({
 
       {/* Slide-Over Shipment Detail Drawer */}
       {activeOrder && (
-        <div className="fixed inset-0 z-50 flex justify-end">
-          <div className="fixed inset-0 bg-black/45" onClick={() => setActiveOrder(null)} />
-          <div className="relative z-10 w-full max-w-xl bg-white h-full shadow-2xl flex flex-col overscroll-contain">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200">
-              <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="text-lg font-extrabold text-slate-900 tabular-nums">تفاصيل الشحنة #{activeOrder.orderNumber}</h2>
-                  <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold border ${ORDER_SOURCE_COLORS[activeOrder.orderSource]}`}>
+        <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label="تفاصيل الشحنة">
+          <div className="fixed inset-0 bg-black/50" onClick={() => setActiveOrder(null)} />
+          <div className="relative z-10 w-full max-w-2xl bg-white h-full max-h-[100dvh] shadow-2xl flex flex-col overscroll-contain">
+            {/* Fixed Header */}
+            <div className="shrink-0 border-b border-slate-200 bg-white p-4 sm:p-5 flex items-start justify-between gap-3">
+              <div className="space-y-2 min-w-0">
+                <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 flex flex-wrap items-center gap-2">
+                  <span>تفاصيل الشحنة</span>
+                  <span dir="ltr" className="inline-block tabular-nums text-[#B86B77]">
+                    #{activeOrder.orderNumber}
+                  </span>
+                </h2>
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="text-slate-600 font-semibold tabular-nums">
+                    {formatDateDDMMYYYY(activeOrder.createdAt)}
+                  </span>
+                  <span className={`px-2.5 py-0.5 rounded-full font-bold border ${ORDER_SOURCE_COLORS[activeOrder.orderSource]}`}>
                     {ORDER_SOURCE_LABELS_AR[activeOrder.orderSource]}
                   </span>
+                  <span className={`px-2.5 py-0.5 rounded-full font-bold border ${SHIPMENT_STATUS_COLORS[activeOrder.shipmentStatus]}`}>
+                    {SHIPMENT_STATUS_LABELS_AR[activeOrder.shipmentStatus]}
+                  </span>
                 </div>
-                <p className="text-xs text-slate-500">{activeOrder.recipientName} — {activeOrder.recipientPhone}</p>
               </div>
-              <button type="button" onClick={() => setActiveOrder(null)} aria-label="إغلاق" className="p-2 rounded-lg hover:bg-slate-100">
+              <button
+                type="button"
+                onClick={() => setActiveOrder(null)}
+                aria-label="إغلاق"
+                className="p-2 rounded-lg text-slate-700 hover:bg-slate-100 shrink-0 transition-colors"
+              >
                 <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-5 space-y-5">
-              <div className="flex flex-wrap gap-2">
-                <span className="inline-flex items-center px-3 py-2 rounded-xl bg-slate-100 text-xs font-bold text-slate-700">
-                  {activeOrder.addressLine}
-                </span>
-              </div>
+            {/* Scrollable Body */}
+            <div data-testid="order-drawer-body" className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-5">
+              {/* 1. Customer & Delivery Card */}
+              <section className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3.5">
+                <h3 className="text-sm font-extrabold text-slate-900">بيانات العميل والتوصيل</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div>
+                    <p className="text-xs font-medium text-slate-500 mb-0.5">الاسم الكامل</p>
+                    <p className="text-sm font-semibold text-slate-900">{activeOrder.recipientName}</p>
+                  </div>
 
-              {/* Line Items */}
-              <div className="rounded-xl border border-slate-200 divide-y divide-slate-100">
-                {activeOrder.items.map((item) => (
-                  <div key={item.id} className="flex items-center gap-3 p-3 text-sm">
-                    <img
-                      src={item.imageUrl || "/seed/cat-mens-warmers.webp"}
-                      alt={item.titleAr}
-                      width={44}
-                      height={44}
-                      className="w-11 h-11 rounded-lg object-cover border border-slate-200 shrink-0"
-                    />
-                    <div className="flex-1 min-w-0">
-                      <p className="font-bold text-slate-900 truncate">{item.titleAr}</p>
-                      <p className="text-xs text-slate-500">{item.quantity}× · {item.size} · {item.colorNameAr}</p>
-                      <p className="text-[11px] text-slate-400 tabular-nums">
-                        تكلفة القطعة: {formatEgp(item.unitCostMinor, "ar")}
+                  <div>
+                    <p className="text-xs font-medium text-slate-500 mb-0.5">رقم الموبايل</p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span dir="ltr" className="text-sm font-semibold text-slate-900 tabular-nums">
+                        {activeOrder.recipientPhone}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(activeOrder.recipientPhone);
+                            setCopiedPhone(true);
+                            setTimeout(() => setCopiedPhone(false), 1500);
+                          } catch {
+                            // clipboard unavailable
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-xs font-semibold text-slate-700 hover:border-[#B86B77] hover:text-[#B86B77] transition-colors"
+                      >
+                        {copiedPhone ? (
+                          <>
+                            <Check className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
+                            <span className="text-emerald-700">تم النسخ</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>نسخ</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  {activeOrder.recipientPhoneAlt && (
+                    <div>
+                      <p className="text-xs font-medium text-slate-500 mb-0.5">رقم بديل</p>
+                      <p dir="ltr" className="text-sm font-semibold text-slate-900 tabular-nums inline-block">
+                        {activeOrder.recipientPhoneAlt}
                       </p>
                     </div>
-                    <span className="font-bold tabular-nums">{formatEgp(item.lineTotalMinor, "ar")}</span>
-                  </div>
-                ))}
-              </div>
+                  )}
 
-              {/* Order Net Profit (Admin-Only) */}
+                  <div>
+                    <p className="text-xs font-medium text-slate-500 mb-0.5">المحافظة والمنطقة</p>
+                    <p className="text-sm font-semibold text-slate-900">
+                      {activeOrder.governorateNameAr} — {activeOrder.areaCity}
+                    </p>
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <p className="text-xs font-medium text-slate-500 mb-0.5">العنوان بالتفصيل</p>
+                    <p className="text-sm font-semibold text-slate-900 whitespace-pre-wrap break-words leading-relaxed">
+                      {activeOrder.addressLine}
+                    </p>
+                  </div>
+
+                  {activeOrder.customerNotes && (
+                    <div className="sm:col-span-2 rounded-lg bg-white border border-slate-200 p-3">
+                      <p className="text-xs font-medium text-slate-500 mb-1">ملاحظات العميل</p>
+                      <p className="text-sm font-semibold text-slate-900 whitespace-pre-wrap break-words leading-relaxed">
+                        {activeOrder.customerNotes}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </section>
+
+              {/* 2. Order Items Card */}
+              <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+                <div className="bg-slate-50 border-b border-slate-200 px-4 py-3 flex items-center justify-between">
+                  <h3 className="text-sm font-extrabold text-slate-900">تفاصيل المنتجات المطلوبة</h3>
+                  <span className="text-xs font-semibold text-slate-600 tabular-nums">
+                    {activeOrder.items.length} صنف
+                  </span>
+                </div>
+
+                <div className="divide-y divide-slate-100">
+                  {activeOrder.items.map((item) => (
+                    <div key={item.id} className="p-4 flex items-start gap-3.5">
+                      <img
+                        src={item.imageUrl || "/seed/cat-mens-warmers.webp"}
+                        alt={item.titleAr}
+                        width={56}
+                        height={56}
+                        className="w-14 h-14 rounded-xl object-cover border border-slate-200 shrink-0"
+                      />
+                      <div className="flex-1 min-w-0 space-y-2">
+                        <div className="flex items-start justify-between gap-3">
+                          <p className="text-sm font-bold text-slate-900 leading-snug">{item.titleAr}</p>
+                          <p className="text-base font-bold text-slate-900 tabular-nums shrink-0">
+                            {formatEgp(item.lineTotalMinor, "ar")}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          <span className="px-2.5 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-800 text-xs font-medium tabular-nums">
+                            الكمية: {item.quantity}
+                          </span>
+                          <span className="px-2.5 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-800 text-xs font-medium">
+                            المقاس: {item.size}
+                          </span>
+                          <span className="px-2.5 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-800 text-xs font-medium">
+                            اللون: {item.colorNameAr}
+                          </span>
+                          <span className="px-2.5 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-800 text-xs font-medium tabular-nums">
+                            سعر الوحدة: {formatEgp(item.unitPriceMinor, "ar")}
+                          </span>
+                          <span className="px-2.5 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-slate-700 text-xs font-medium tabular-nums">
+                            تكلفة القطعة: {formatEgp(item.unitCostMinor, "ar")}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Order Summary Breakdown */}
+                <div className="bg-slate-50 border-t border-slate-200 p-4 space-y-2 text-sm tabular-nums">
+                  <div className="flex items-center justify-between text-slate-700">
+                    <span>المجموع الفرعي للمنتجات</span>
+                    <span className="font-semibold text-slate-900">{formatEgp(activeOrder.subtotalMinor, "ar")}</span>
+                  </div>
+                  {activeOrder.discountMinor > 0 && (
+                    <div className="flex items-center justify-between text-emerald-700">
+                      <span>
+                        الخصم{activeOrder.couponCode ? ` (كوبون ${activeOrder.couponCode})` : ""}
+                      </span>
+                      <span className="font-semibold">-{formatEgp(activeOrder.discountMinor, "ar")}</span>
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between text-slate-700">
+                    <span>رسوم الشحن</span>
+                    <span className="font-semibold text-slate-900">{formatEgp(activeOrder.shippingFeeMinor, "ar")}</span>
+                  </div>
+                  <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-base font-extrabold text-slate-900">
+                    <span>الإجمالي النهائي</span>
+                    <span>{formatEgp(activeOrder.entryTotalMinor, "ar")}</span>
+                  </div>
+                </div>
+              </section>
+
+              {/* 3. Order Net Profit (Admin-Only) */}
               {(() => {
                 const orderRevenueMinor = Math.max(0, activeOrder.subtotalMinor - activeOrder.discountMinor);
                 const orderCogsMinor = activeOrder.items.reduce(
@@ -338,30 +480,30 @@ export default function OrdersManagerClient({
 
                 return (
                   <div
-                    className={`rounded-xl border p-4 space-y-2 text-xs ${
+                    className={`rounded-xl border p-4 space-y-2.5 text-sm ${
                       positive
-                        ? "bg-emerald-50/70 border-emerald-200 text-emerald-900"
-                        : "bg-rose-50/70 border-rose-200 text-rose-900"
+                        ? "bg-emerald-50 border-emerald-200 text-emerald-950"
+                        : "bg-rose-50 border-rose-200 text-rose-950"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-extrabold text-sm">صافي ربح الطلب</span>
-                      <span className="px-2 py-0.5 rounded-full bg-white/80 border border-current/20 text-[11px] font-bold">
+                      <span className="font-extrabold">صافي ربح الطلب</span>
+                      <span className="px-2.5 py-0.5 rounded-full bg-white border border-slate-200 text-xs font-bold text-slate-800">
                         {statusBadge}
                       </span>
                     </div>
-                    <div className="grid grid-cols-3 gap-2 pt-1 tabular-nums">
+                    <div className="grid grid-cols-3 gap-3 pt-1 tabular-nums">
                       <div>
-                        <p className="text-slate-600">قيمة البيع</p>
-                        <p className="font-bold text-slate-900">{formatEgp(orderRevenueMinor, "ar")}</p>
+                        <p className="text-xs font-medium text-slate-600">قيمة البيع</p>
+                        <p className="font-bold text-slate-900 mt-0.5">{formatEgp(orderRevenueMinor, "ar")}</p>
                       </div>
                       <div>
-                        <p className="text-slate-600">تكلفة البضاعة</p>
-                        <p className="font-bold text-slate-900">{formatEgp(orderCogsMinor, "ar")}</p>
+                        <p className="text-xs font-medium text-slate-600">تكلفة البضاعة</p>
+                        <p className="font-bold text-slate-900 mt-0.5">{formatEgp(orderCogsMinor, "ar")}</p>
                       </div>
                       <div>
-                        <p className="text-slate-600">صافي الربح</p>
-                        <p className={`font-extrabold ${positive ? "text-emerald-700" : "text-rose-700"}`}>
+                        <p className="text-xs font-medium text-slate-600">صافي الربح</p>
+                        <p className={`font-extrabold mt-0.5 ${positive ? "text-emerald-700" : "text-rose-700"}`}>
                           {positive ? "+" : ""}
                           {formatEgp(orderNetMinor, "ar")}
                         </p>
@@ -371,76 +513,176 @@ export default function OrdersManagerClient({
                 );
               })()}
 
-              {/* Editable Logistics Fields */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="ord-wb" className="block text-xs font-bold mb-1">رقم البوليصة</label>
-                  <input id="ord-wb" value={waybillNumber} onChange={(e) => setWaybillNumber(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm tabular-nums" />
-                </div>
-                <div>
-                  <label htmlFor="ord-mc" className="block text-xs font-bold mb-1">كود التاجر</label>
-                  <input id="ord-mc" value={merchantCode} onChange={(e) => setMerchantCode(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-                </div>
-                <div>
-                  <label htmlFor="ord-pk" className="block text-xs font-bold mb-1">رقم سند بيك اب</label>
-                  <input id="ord-pk" value={pickupReceiptNumber} onChange={(e) => setPickupReceiptNumber(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-                </div>
-                <div>
-                  <label htmlFor="ord-payer" className="block text-xs font-bold mb-1">شحن على</label>
-                  <select id="ord-payer" value={shippingPayer} onChange={(e) => setShippingPayer(e.target.value as ShippingPayer)} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
-                    <option value="RECIPIENT">{SHIPPING_PAYER_LABELS_AR.RECIPIENT}</option>
-                    <option value="SENDER">{SHIPPING_PAYER_LABELS_AR.SENDER}</option>
-                  </select>
-                </div>
-                <div className="col-span-2">
-                  <label htmlFor="ord-status" className="block text-xs font-bold mb-1">حالة الشحنة</label>
-                  <select
-                    id="ord-status"
-                    value={shipmentStatus}
-                    onChange={(e) => {
-                      const next = e.target.value as ShipmentStatus;
-                      setShipmentStatus(next);
-                      if (next === "CANCELLED" || next === "RETURNED_TO_SENDER") {
-                        setCollectedEgp("0");
-                        setShippingEgp("0");
-                      }
-                    }}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-bold"
+              {/* 4. Editable Logistics Fields */}
+              <section className="bg-white border border-slate-200 rounded-xl p-4 space-y-4">
+                <h3 className="text-sm font-extrabold text-slate-900">تعديل بيانات الشحنة والتحصيل</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label htmlFor="ord-wb" className="block text-sm font-semibold text-slate-800 mb-1.5">
+                      رقم البوليصة
+                    </label>
+                    <input
+                      id="ord-wb"
+                      value={waybillNumber}
+                      onChange={(e) => setWaybillNumber(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="ord-mc" className="block text-sm font-semibold text-slate-800 mb-1.5">
+                      كود التاجر
+                    </label>
+                    <input
+                      id="ord-mc"
+                      value={merchantCode}
+                      onChange={(e) => setMerchantCode(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="ord-pk" className="block text-sm font-semibold text-slate-800 mb-1.5">
+                      رقم سند بيك اب
+                    </label>
+                    <input
+                      id="ord-pk"
+                      value={pickupReceiptNumber}
+                      onChange={(e) => setPickupReceiptNumber(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="ord-payer" className="block text-sm font-semibold text-slate-800 mb-1.5">
+                      شحن على
+                    </label>
+                    <div className="relative">
+                      <select
+                        id="ord-payer"
+                        value={shippingPayer}
+                        onChange={(e) => setShippingPayer(e.target.value as ShippingPayer)}
+                        className="w-full appearance-none rounded-xl border border-slate-300 bg-white ps-3.5 pe-9 py-2.5 text-sm font-medium text-slate-900"
+                      >
+                        <option value="RECIPIENT">{SHIPPING_PAYER_LABELS_AR.RECIPIENT}</option>
+                        <option value="SENDER">{SHIPPING_PAYER_LABELS_AR.SENDER}</option>
+                      </select>
+                      <ChevronDown
+                        className="w-4 h-4 text-slate-500 pointer-events-none absolute end-3 top-1/2 -translate-y-1/2"
+                        aria-hidden="true"
+                      />
+                    </div>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label htmlFor="ord-status" className="block text-sm font-semibold text-slate-800 mb-1.5">
+                      حالة الشحنة
+                    </label>
+                    <div className="relative">
+                      <select
+                        id="ord-status"
+                        value={shipmentStatus}
+                        onChange={(e) => {
+                          const next = e.target.value as ShipmentStatus;
+                          setShipmentStatus(next);
+                          if (next === "CANCELLED" || next === "RETURNED_TO_SENDER") {
+                            setCollectedEgp("0");
+                            setShippingEgp("0");
+                          }
+                        }}
+                        className="w-full appearance-none rounded-xl border border-slate-300 bg-white ps-3.5 pe-9 py-2.5 text-sm font-semibold text-slate-900"
+                      >
+                        {ALL_SHIPMENT_STATUSES.map((st) => (
+                          <option key={st} value={st}>{SHIPMENT_STATUS_LABELS_AR[st]}</option>
+                        ))}
+                      </select>
+                      <ChevronDown
+                        className="w-4 h-4 text-slate-500 pointer-events-none absolute end-3 top-1/2 -translate-y-1/2"
+                        aria-hidden="true"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label htmlFor="ord-entry" className="block text-sm font-semibold text-slate-800 mb-1.5">
+                      إجمالي الشحنة عند الإدخال (ج.م)
+                    </label>
+                    <input
+                      id="ord-entry"
+                      type="number"
+                      step="0.01"
+                      value={entryEgp}
+                      onChange={(e) => setEntryEgp(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="ord-col" className="block text-sm font-semibold text-slate-800 mb-1.5">
+                      الإجمالي المحصّل (ج.م)
+                    </label>
+                    <input
+                      id="ord-col"
+                      type="number"
+                      step="0.01"
+                      value={collectedEgp}
+                      onChange={(e) => setCollectedEgp(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 tabular-nums"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label htmlFor="ord-ship" className="block text-sm font-semibold text-slate-800 mb-1.5">
+                      قيمة الشحن (ج.م)
+                    </label>
+                    <input
+                      id="ord-ship"
+                      type="number"
+                      step="0.01"
+                      value={shippingEgp}
+                      onChange={(e) => setShippingEgp(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 tabular-nums"
+                    />
+                  </div>
+
+                  {/* Full-width Net Summary Bar inside scrollable body */}
+                  <div
+                    data-testid="order-drawer-net-bar"
+                    className="sm:col-span-2 rounded-xl bg-slate-900 text-white px-4 py-3 flex items-center justify-between text-sm font-bold tabular-nums"
                   >
-                    {ALL_SHIPMENT_STATUSES.map((st) => (
-                      <option key={st} value={st}>{SHIPMENT_STATUS_LABELS_AR[st]}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label htmlFor="ord-entry" className="block text-xs font-bold mb-1">إجمالي الشحنة عند الإدخال</label>
-                  <input id="ord-entry" type="number" step="0.01" value={entryEgp} onChange={(e) => setEntryEgp(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm tabular-nums" />
-                </div>
-                <div>
-                  <label htmlFor="ord-col" className="block text-xs font-bold mb-1">الإجمالي المحصّل</label>
-                  <input id="ord-col" type="number" step="0.01" value={collectedEgp} onChange={(e) => setCollectedEgp(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm tabular-nums" />
-                </div>
-                <div>
-                  <label htmlFor="ord-ship" className="block text-xs font-bold mb-1">قيمة الشحن</label>
-                  <input id="ord-ship" type="number" step="0.01" value={shippingEgp} onChange={(e) => setShippingEgp(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm tabular-nums" />
-                </div>
-                <div className="flex items-end">
-                  <div className="w-full p-2 rounded-lg bg-slate-100 text-xs font-extrabold text-center tabular-nums">
-                    الصافي: {(Number(collectedEgp || 0) - Number(shippingEgp || 0)).toFixed(2)} ج.م
+                    <span>الصافي (المحصّل − قيمة الشحن)</span>
+                    <span className="text-base">
+                      {(Number(collectedEgp || 0) - Number(shippingEgp || 0)).toFixed(2)} ج.م
+                    </span>
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label htmlFor="ord-notes" className="block text-sm font-semibold text-slate-800 mb-1.5">
+                      ملاحظات الشحنة (تظهر في الفاتورة)
+                    </label>
+                    <textarea
+                      id="ord-notes"
+                      rows={3}
+                      value={adminNotes}
+                      onChange={(e) => setAdminNotes(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900"
+                    />
                   </div>
                 </div>
-                <div className="col-span-2">
-                  <label htmlFor="ord-notes" className="block text-xs font-bold mb-1">ملاحظات الشحنة (تظهر في الفاتورة)</label>
-                  <textarea id="ord-notes" rows={2} value={adminNotes} onChange={(e) => setAdminNotes(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-                </div>
-              </div>
+              </section>
             </div>
 
-            <div className="p-4 border-t border-slate-200 flex justify-end gap-2">
-              <button type="button" onClick={() => setActiveOrder(null)} className="px-4 py-2 rounded-xl border border-slate-300 text-sm font-bold">
+            {/* Fixed Footer */}
+            <div
+              data-testid="order-drawer-footer"
+              className="shrink-0 border-t border-slate-200 bg-white p-4 flex items-center justify-between gap-3"
+            >
+              <button
+                type="button"
+                onClick={() => setActiveOrder(null)}
+                className="px-5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold text-slate-800 hover:bg-slate-50 transition-colors"
+              >
                 إلغاء
               </button>
-              <button type="button" disabled={saving} onClick={saveOrder} className="inline-flex items-center gap-2 px-6 py-2 rounded-xl bg-[#111827] text-white text-sm font-bold hover:bg-[#B86B77] disabled:opacity-50">
+              <button
+                type="button"
+                disabled={saving}
+                onClick={saveOrder}
+                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#111827] text-white text-sm font-bold hover:bg-[#B86B77] transition-colors disabled:opacity-50"
+              >
                 <Save className="w-4 h-4" aria-hidden="true" />
                 <span>{saving ? "جاري الحفظ…" : "حفظ التعديلات"}</span>
               </button>
