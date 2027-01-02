@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAuthApi } from "@/lib/auth";
@@ -10,6 +10,7 @@ import {
 } from "@/lib/pricing";
 import { getSiteSettings } from "@/lib/cms";
 import { PUBLIC_ORDER_ITEM_SELECT } from "@/lib/public-selects";
+import { sendNewOrderTelegramAlert } from "@/lib/telegram";
 
 const createOrderSchema = z.object({
   recipientName: z.string().trim().min(2, "الاسم مطلوب").max(100),
@@ -256,6 +257,47 @@ export async function POST(req: Request) {
 
       return created;
     }, { maxWait: 10000, timeout: 20000 });
+
+    // Non-blocking Telegram alert (never delays or fails checkout)
+    try {
+      after(async () => {
+        await sendNewOrderTelegramAlert({
+          orderNumber: order.orderNumber,
+          recipientName: order.recipientName,
+          recipientPhone: order.recipientPhone,
+          governorateNameAr: order.governorateNameAr,
+          areaCity: order.areaCity,
+          addressLine: order.addressLine,
+          shippingFeeMinor: order.shippingFeeMinor,
+          entryTotalMinor: order.entryTotalMinor,
+          items: order.items.map((it) => ({
+            titleAr: it.titleAr,
+            size: it.size,
+            colorNameAr: it.colorNameAr,
+            quantity: it.quantity,
+            lineTotalMinor: it.lineTotalMinor,
+          })),
+        });
+      });
+    } catch {
+      void sendNewOrderTelegramAlert({
+        orderNumber: order.orderNumber,
+        recipientName: order.recipientName,
+        recipientPhone: order.recipientPhone,
+        governorateNameAr: order.governorateNameAr,
+        areaCity: order.areaCity,
+        addressLine: order.addressLine,
+        shippingFeeMinor: order.shippingFeeMinor,
+        entryTotalMinor: order.entryTotalMinor,
+        items: order.items.map((it) => ({
+          titleAr: it.titleAr,
+          size: it.size,
+          colorNameAr: it.colorNameAr,
+          quantity: it.quantity,
+          lineTotalMinor: it.lineTotalMinor,
+        })),
+      });
+    }
 
     return NextResponse.json({ order }, { status: 201 });
   } catch (err: unknown) {

@@ -31,12 +31,16 @@ export default function CheckoutClient({
   governorates,
   locale,
   enableHighValueCodInsurance = false,
+  inspectionPolicyAr = "",
+  inspectionPolicyEn = "",
 }: {
   user: { name: string; phone: string };
   defaultAddress: DefaultAddr | null;
   governorates: GovItem[];
   locale: Locale;
   enableHighValueCodInsurance?: boolean;
+  inspectionPolicyAr?: string;
+  inspectionPolicyEn?: string;
 }) {
   const router = useRouter();
   const { items, subtotalMinor, bundleSavingsMinor, clearCart } = useCart();
@@ -423,6 +427,18 @@ export default function CheckoutClient({
                 </span>
               </div>
             </div>
+
+            {(inspectionPolicyAr || inspectionPolicyEn) && (
+              <div className="rounded-xl bg-[#FAF6F4] border border-[#E8C8CE] p-3.5 text-xs text-[#1C1917] leading-relaxed">
+                <p className="font-bold flex items-center gap-1.5 text-[#B86B77] mb-1">
+                  <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{locale === "ar" ? "سياسة المعاينة قبل الاستلام" : "Inspection-Only Policy"}</span>
+                </p>
+                <p className="text-[#6B6560]">
+                  {locale === "ar" ? inspectionPolicyAr : inspectionPolicyEn}
+                </p>
+              </div>
+            )}
 
             <button
               type="submit"

@@ -169,6 +169,7 @@ export default function StorefrontHeader({ locale, brand, announcement, user }: 
     { href: "/shop?category=womens-warmers", label: t.navWomens, category: "womens-warmers" },
     { href: "/shop?category=cosmetics", label: t.navCosmetics, category: "cosmetics" },
     { href: "/offers", label: t.navOffers, isAccent: true },
+    { href: "/track-order", label: t.navTrackOrder },
     { href: "/#contact", label: t.navContact },
   ];
 

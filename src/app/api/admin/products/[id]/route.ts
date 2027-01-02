@@ -17,6 +17,16 @@ const patchSchema = z.object({
   priceMinor: z.number().int().min(100).optional(),
   compareAtPriceMinor: z.number().int().min(0).optional().nullable(),
   costPriceMinor: z.number().int().min(0).optional(),
+  sizeGuideJson: z
+    .array(
+      z.object({
+        size: z.string().trim().min(1),
+        weightAr: z.string().trim().min(1),
+        weightEn: z.string().trim().optional().default(""),
+      })
+    )
+    .optional()
+    .nullable(),
   isFeatured: z.boolean().optional(),
   isOnOffer: z.boolean().optional(),
   isActive: z.boolean().optional(),
@@ -159,6 +169,9 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
             ? { compareAtPriceMinor: d.compareAtPriceMinor && d.compareAtPriceMinor > 0 ? d.compareAtPriceMinor : null }
             : {}),
           ...(d.costPriceMinor !== undefined ? { costPriceMinor: d.costPriceMinor } : {}),
+          ...(d.sizeGuideJson !== undefined
+            ? { sizeGuideJson: d.sizeGuideJson && d.sizeGuideJson.length > 0 ? d.sizeGuideJson : [] }
+            : {}),
           ...(d.isFeatured !== undefined ? { isFeatured: d.isFeatured } : {}),
           ...(d.isOnOffer !== undefined ? { isOnOffer: d.isOnOffer } : {}),
           ...(d.isActive !== undefined ? { isActive: d.isActive } : {}),

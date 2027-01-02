@@ -115,6 +115,9 @@ async function main() {
         "/api/admin/shipping",
         "/api/admin/profit",
         "/api/admin/ad-spend",
+        "/api/admin/reviews",
+        "/api/admin/telegram",
+        "/api/admin/orders/courier-export",
       ];
       const fails: string[] = [];
       for (const ep of endpoints) {
@@ -139,6 +142,14 @@ async function main() {
       });
       if (custManualOrder.status !== 403) fails.push(`customer POST /api/admin/orders=${custManualOrder.status}`);
 
+      const unauthReset = await fetch(`${BASE}/api/admin/customers/fake-id/reset-password`, { method: "POST" });
+      if (unauthReset.status !== 401) fails.push(`unauth reset-password=${unauthReset.status}`);
+      const custReset = await fetch(`${BASE}/api/admin/customers/fake-id/reset-password`, {
+        method: "POST",
+        headers: { Cookie: regA.cookie },
+      });
+      if (custReset.status !== 403) fails.push(`customer reset-password=${custReset.status}`);
+
       const unauthAdminPage = await fetch(`${BASE}/admin`, { redirect: "manual" });
       if (
         ![302, 303, 307, 308].includes(unauthAdminPage.status) ||
@@ -161,7 +172,7 @@ async function main() {
         "Access Control (RBAC)",
         fails.length === 0,
         fails.length === 0
-          ? "9 admin APIs + POST /api/admin/orders return 401/403 and /admin redirects guests/customers to /admin/login"
+          ? "12 admin APIs + mutating admin endpoints return 401/403 and /admin redirects guests/customers to /admin/login"
           : fails.join("; ")
       );
     }

@@ -12,7 +12,7 @@ import {
 import { sanitizeSafeHref } from "@/lib/format";
 
 const cmsUpdateSchema = z.object({
-  section: z.enum(["brand", "announcement", "hero", "promoBanner", "contact", "footer", "invoice"]),
+  section: z.enum(["brand", "announcement", "hero", "promoBanner", "contact", "footer", "invoice", "sizeGuide"]),
   value: z.record(z.string(), z.unknown()),
 });
 

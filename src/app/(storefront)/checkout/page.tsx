@@ -37,6 +37,8 @@ export default async function CheckoutPage() {
       governorates={governorates}
       locale={locale}
       enableHighValueCodInsurance={settings.shipping.enableHighValueCodInsurance}
+      inspectionPolicyAr={settings.contact.exchangePolicyAr}
+      inspectionPolicyEn={settings.contact.exchangePolicyEn}
     />
   );
 }

@@ -76,6 +76,7 @@ export default function OrdersManagerClient({
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [sourceFilter, setSourceFilter] = useState<string>("");
   const [manualOpen, setManualOpen] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [activeOrder, setActiveOrder] = useState<OrderRow | null>(null);
   const [saving, setSaving] = useState(false);
   const [copiedPhone, setCopiedPhone] = useState(false);
@@ -140,7 +141,20 @@ export default function OrdersManagerClient({
     if (sourceFilter && o.orderSource !== sourceFilter) return false;
     if (q) {
       const s = q.toLowerCase();
-      return (
+      const courierExportHref = (() => {
+    const qs = new URLSearchParams();
+    if (selectedIds.length > 0) {
+      qs.set("ids", selectedIds.join(","));
+    } else {
+      if (statusFilter) qs.set("status", statusFilter);
+      if (sourceFilter) qs.set("source", sourceFilter);
+      if (q.trim()) qs.set("q", q.trim());
+    }
+    const str = qs.toString();
+    return `/api/admin/orders/courier-export${str ? `?${str}` : ""}`;
+  })();
+
+  return (
         o.orderNumber.toLowerCase().includes(s) ||
         (o.waybillNumber ?? "").toLowerCase().includes(s) ||
         o.recipientName.toLowerCase().includes(s) ||
@@ -149,6 +163,19 @@ export default function OrdersManagerClient({
     }
     return true;
   });
+
+  const courierExportHref = (() => {
+    const qs = new URLSearchParams();
+    if (selectedIds.length > 0) {
+      qs.set("ids", selectedIds.join(","));
+    } else {
+      if (statusFilter) qs.set("status", statusFilter);
+      if (sourceFilter) qs.set("source", sourceFilter);
+      if (q.trim()) qs.set("q", q.trim());
+    }
+    const str = qs.toString();
+    return `/api/admin/orders/courier-export${str ? `?${str}` : ""}`;
+  })();
 
   return (
     <div className="space-y-5">
@@ -201,6 +228,15 @@ export default function OrdersManagerClient({
             <span>+ إضافة طلب جديد (ماسنجر / يدوي)</span>
           </button>
           <a
+            href={courierExportHref}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-700 text-white text-sm font-bold hover:bg-emerald-800 transition-colors"
+          >
+            <Download className="w-4 h-4" aria-hidden="true" />
+            <span>
+              تصدير شيت الشحن (CSV/Excel){selectedIds.length > 0 ? ` (${selectedIds.length})` : ""}
+            </span>
+          </a>
+          <a
             href="/api/admin/orders/export"
             className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-800 hover:bg-slate-50"
           >
@@ -215,6 +251,21 @@ export default function OrdersManagerClient({
           <table className="w-full text-sm text-start">
             <thead className="bg-slate-900 text-white text-xs">
               <tr>
+                <th className="py-3 px-3 text-center w-10">
+                  <input
+                    type="checkbox"
+                    aria-label="تحديد كل الطلبات"
+                    checked={filtered.length > 0 && filtered.every((o) => selectedIds.includes(o.id))}
+                    onChange={(e) => {
+                      if (e.target.checked) {
+                        setSelectedIds(filtered.map((o) => o.id));
+                      } else {
+                        setSelectedIds([]);
+                      }
+                    }}
+                    className="w-4 h-4 accent-[#B86B77] cursor-pointer"
+                  />
+                </th>
                 <th className="py-3 px-3 text-start font-bold">رقم الطلب / البوليصة</th>
                 <th className="py-3 px-3 text-start font-bold">المصدر</th>
                 <th className="py-3 px-3 text-start font-bold">التاريخ</th>
@@ -228,6 +279,22 @@ export default function OrdersManagerClient({
             <tbody className="divide-y divide-slate-100">
               {filtered.map((o) => (
                 <tr key={o.id} onClick={() => openDrawer(o)} className="hover:bg-slate-50 cursor-pointer">
+                  <td
+                    className="py-3 px-3 text-center"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <input
+                      type="checkbox"
+                      aria-label={`تحديد الطلب ${o.orderNumber}`}
+                      checked={selectedIds.includes(o.id)}
+                      onChange={(e) => {
+                        setSelectedIds((prev) =>
+                          e.target.checked ? [...prev, o.id] : prev.filter((id) => id !== o.id)
+                        );
+                      }}
+                      className="w-4 h-4 accent-[#B86B77] cursor-pointer"
+                    />
+                  </td>
                   <td className="py-3 px-3 tabular-nums">
                     <p className="font-extrabold text-slate-900">#{o.orderNumber}</p>
                     <p className="text-xs text-slate-500">بوليصة: {o.waybillNumber || "—"}</p>
@@ -478,7 +545,20 @@ export default function OrdersManagerClient({
                   : "متوقع عند التسليم";
                 const positive = orderNetMinor >= 0;
 
-                return (
+                const courierExportHref = (() => {
+    const qs = new URLSearchParams();
+    if (selectedIds.length > 0) {
+      qs.set("ids", selectedIds.join(","));
+    } else {
+      if (statusFilter) qs.set("status", statusFilter);
+      if (sourceFilter) qs.set("source", sourceFilter);
+      if (q.trim()) qs.set("q", q.trim());
+    }
+    const str = qs.toString();
+    return `/api/admin/orders/courier-export${str ? `?${str}` : ""}`;
+  })();
+
+  return (
                   <div
                     className={`rounded-xl border p-4 space-y-2.5 text-sm ${
                       positive

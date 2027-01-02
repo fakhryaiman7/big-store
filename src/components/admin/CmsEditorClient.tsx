@@ -1,11 +1,20 @@
 "use client";
 
-import { useState } from "react";
-import { Save, CheckCircle2 } from "lucide-react";
+import { useState, useEffect } from "react";
+import { Save, CheckCircle2, Plus, Trash2, Send } from "lucide-react";
 import type { AllSiteSettings } from "@/lib/cms";
 import ImageUploader from "./ImageUploader";
 
-type TabId = "brand" | "announcement" | "hero" | "promoBanner" | "contact" | "policies" | "invoice";
+type TabId =
+  | "brand"
+  | "announcement"
+  | "hero"
+  | "promoBanner"
+  | "contact"
+  | "telegram"
+  | "sizeGuide"
+  | "policies"
+  | "invoice";
 
 const TABS: Array<{ id: TabId; label: string }> = [
   { id: "brand", label: "الهوية واللوجو" },
@@ -13,6 +22,8 @@ const TABS: Array<{ id: TabId; label: string }> = [
   { id: "hero", label: "الهيرو الرئيسي" },
   { id: "promoBanner", label: "البانر الأوسط" },
   { id: "contact", label: "التواصل والتسويق" },
+  { id: "telegram", label: "إشعارات تيليجرام" },
+  { id: "sizeGuide", label: "دليل المقاسات" },
   { id: "policies", label: "السياسات والفوتر" },
   { id: "invoice", label: "إعدادات الفواتير" },
 ];
@@ -22,11 +33,49 @@ export default function CmsEditorClient({ initial }: { initial: AllSiteSettings 
   const [tab, setTab] = useState<TabId>("hero");
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState("");
+  const [errMsg, setErrMsg] = useState("");
+
+  // Telegram Bot Alert Config (token is masked on GET)
+  const [tgToken, setTgToken] = useState("");
+  const [tgMasked, setTgMasked] = useState("");
+  const [tgChatId, setTgChatId] = useState("");
+  const [tgTesting, setTgTesting] = useState(false);
+
+  useEffect(() => {
+    if (tab !== "telegram") return;
+    fetch("/api/admin/telegram")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d) return;
+        setTgMasked(d.maskedBotToken || "");
+        setTgChatId(d.chatId || "");
+      })
+      .catch(() => {});
+  }, [tab]);
 
   async function saveSection(section: TabId) {
     setSaving(true);
     setSavedMsg("");
+    setErrMsg("");
     try {
+      if (section === "telegram") {
+        const res = await fetch("/api/admin/telegram", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ botToken: tgToken || undefined, chatId: tgChatId }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          setErrMsg(data.error || "تعذر حفظ إعدادات تيليجرام");
+          return;
+        }
+        setTgToken("");
+        setTgMasked(data.maskedBotToken || "");
+        setTgChatId(data.chatId || "");
+        setSavedMsg("تم حفظ إعدادات بوت تيليجرام بنجاح!");
+        return;
+      }
+
       const apiSection = section === "policies" ? "contact" : section;
       const value = apiSection === "contact" ? settings.contact : settings[apiSection];
       const res = await fetch("/api/admin/cms", {
@@ -34,19 +83,43 @@ export default function CmsEditorClient({ initial }: { initial: AllSiteSettings 
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ section: apiSection, value }),
       });
-      if (res.ok) {
-        if (section === "policies") {
-          const footerRes = await fetch("/api/admin/cms", {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ section: "footer", value: settings.footer }),
-          });
-          if (!footerRes.ok) return;
-        }
-        setSavedMsg("تم حفظ التغييرات ونشرها مباشرة على المتجر!");
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        setErrMsg(d.error || "تعذر حفظ التغييرات");
+        return;
       }
+      if (section === "policies") {
+        const footerRes = await fetch("/api/admin/cms", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ section: "footer", value: settings.footer }),
+        });
+        if (!footerRes.ok) return;
+      }
+      setSavedMsg("تم حفظ التغييرات ونشرها مباشرة على المتجر!");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function sendTelegramTest() {
+    setTgTesting(true);
+    setSavedMsg("");
+    setErrMsg("");
+    try {
+      const res = await fetch("/api/admin/telegram/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ botToken: tgToken || undefined, chatId: tgChatId || undefined }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrMsg(data.error || "تعذر إرسال الرسالة التجريبية");
+        return;
+      }
+      setSavedMsg("تم إرسال الرسالة التجريبية إلى تيليجرام بنجاح!");
+    } finally {
+      setTgTesting(false);
     }
   }
 
@@ -102,6 +175,12 @@ export default function CmsEditorClient({ initial }: { initial: AllSiteSettings 
           </button>
         ))}
       </div>
+
+      {errMsg && (
+        <div role="alert" className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm font-bold">
+          {errMsg}
+        </div>
+      )}
 
       {savedMsg && (
         <div role="status" className="flex items-center gap-2 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm font-bold">
@@ -222,10 +301,157 @@ export default function CmsEditorClient({ initial }: { initial: AllSiteSettings 
           </div>
         )}
 
+        {tab === "telegram" && (
+          <div className="space-y-4">
+            <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 text-xs text-slate-600 leading-relaxed">
+              تصل رسالة فورية على تيليجرام لكل طلب جديد يسجله العميل على المتجر (تعمل بشكل غير متزامن ولا تعطل إتمام الطلب أبداً).
+              للحصول على Bot Token استخدم <span dir="ltr" className="font-mono font-bold">@BotFather</span> على تيليجرام.
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label htmlFor="tg-token" className="block text-sm font-bold text-slate-800 mb-1.5">
+                  Telegram Bot Token
+                </label>
+                <input
+                  id="tg-token"
+                  type="password"
+                  dir="ltr"
+                  autoComplete="off"
+                  value={tgToken}
+                  onChange={(e) => setTgToken(e.target.value)}
+                  placeholder={tgMasked ? `محفوظ حالياً (${tgMasked}) — اتركه فارغاً للإبقاء عليه` : "123456789:AAH..."}
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-mono"
+                />
+              </div>
+              <div>
+                <label htmlFor="tg-chat" className="block text-sm font-bold text-slate-800 mb-1.5">
+                  Telegram Chat ID
+                </label>
+                <input
+                  id="tg-chat"
+                  type="text"
+                  dir="ltr"
+                  value={tgChatId}
+                  onChange={(e) => setTgChatId(e.target.value)}
+                  placeholder="مثال: 123456789 أو -100..."
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-mono"
+                />
+              </div>
+            </div>
+            <div>
+              <button
+                type="button"
+                disabled={tgTesting}
+                onClick={() => void sendTelegramTest()}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-800 hover:border-[#B86B77] hover:text-[#B86B77] transition-colors disabled:opacity-50"
+              >
+                <Send className="w-4 h-4" aria-hidden="true" />
+                <span>{tgTesting ? "جاري الإرسال…" : "إرسال رسالة تجريبية"}</span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {tab === "sizeGuide" && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-bold text-slate-700">
+                جدول الأوزان الافتراضي لأقسام الملابس (يخفى تلقائياً في مستحضرات التجميل)
+              </p>
+              <button
+                type="button"
+                onClick={() =>
+                  setSettings((s) => ({
+                    ...s,
+                    sizeGuide: {
+                      rows: [...s.sizeGuide.rows, { size: "NEW", weightAr: "", weightEn: "" }],
+                    },
+                  }))
+                }
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 text-xs font-bold hover:bg-slate-200"
+              >
+                <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>إضافة مقاس</span>
+              </button>
+            </div>
+            <div className="space-y-2">
+              {settings.sizeGuide.rows.map((row, idx) => (
+                <div key={idx} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-slate-50 p-3 rounded-xl">
+                  <div className="sm:col-span-3">
+                    <input
+                      aria-label="المقاس"
+                      value={row.size}
+                      onChange={(e) =>
+                        setSettings((s) => ({
+                          ...s,
+                          sizeGuide: {
+                            rows: s.sizeGuide.rows.map((r, i) => (i === idx ? { ...r, size: e.target.value } : r)),
+                          },
+                        }))
+                      }
+                      placeholder="XL"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-bold"
+                    />
+                  </div>
+                  <div className="sm:col-span-4">
+                    <input
+                      aria-label="الوزن بالعربي"
+                      value={row.weightAr}
+                      onChange={(e) =>
+                        setSettings((s) => ({
+                          ...s,
+                          sizeGuide: {
+                            rows: s.sizeGuide.rows.map((r, i) => (i === idx ? { ...r, weightAr: e.target.value } : r)),
+                          },
+                        }))
+                      }
+                      placeholder="75–85 كجم"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+                    />
+                  </div>
+                  <div className="sm:col-span-4">
+                    <input
+                      aria-label="الوزن بالإنجليزي"
+                      dir="ltr"
+                      value={row.weightEn}
+                      onChange={(e) =>
+                        setSettings((s) => ({
+                          ...s,
+                          sizeGuide: {
+                            rows: s.sizeGuide.rows.map((r, i) => (i === idx ? { ...r, weightEn: e.target.value } : r)),
+                          },
+                        }))
+                      }
+                      placeholder="75–85 kg"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="حذف المقاس"
+                    onClick={() =>
+                      setSettings((s) => ({
+                        ...s,
+                        sizeGuide: {
+                          rows: s.sizeGuide.rows.filter((_, i) => i !== idx),
+                        },
+                      }))
+                    }
+                    className="p-2 text-rose-600 justify-self-center"
+                  >
+                    <Trash2 className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {tab === "policies" && (
           <>
             {field("ct-ship", "سياسة الشحن والتوصيل", settings.contact.shippingPolicyAr, (v) => setSettings((s) => ({ ...s, contact: { ...s.contact, shippingPolicyAr: v } })), true)}
-            {field("ct-exch", "سياسة الاستبدال والاسترجاع", settings.contact.exchangePolicyAr, (v) => setSettings((s) => ({ ...s, contact: { ...s.contact, exchangePolicyAr: v } })), true)}
+            {field("ct-exch", "سياسة المعاينة قبل الاستلام (عربي)", settings.contact.exchangePolicyAr, (v) => setSettings((s) => ({ ...s, contact: { ...s.contact, exchangePolicyAr: v } })), true)}
+            {field("ct-exch-en", "Inspection-Only Policy (EN)", settings.contact.exchangePolicyEn, (v) => setSettings((s) => ({ ...s, contact: { ...s.contact, exchangePolicyEn: v } })), true, "ltr")}
             {field("ft-copy", "نص حقوق الملكية في الفوتر", settings.footer.copyrightAr, (v) => setSettings((s) => ({ ...s, footer: { ...s.footer, copyrightAr: v } })))}
           </>
         )}

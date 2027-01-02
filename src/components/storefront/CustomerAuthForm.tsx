@@ -128,7 +128,7 @@ export default function CustomerAuthForm({ mode }: { mode: "login" | "register" 
           {mode === "register" && (
             <div>
               <label htmlFor="auth-phone" className="block text-sm font-bold text-[#1C1917] mb-1.5">
-                رقم الهاتف (واتساب)
+                رقم الموبايل
               </label>
               <input
                 id="auth-phone"
@@ -146,9 +146,19 @@ export default function CustomerAuthForm({ mode }: { mode: "login" | "register" 
           )}
 
           <div>
-            <label htmlFor="auth-password" className="block text-sm font-bold text-[#1C1917] mb-1.5">
-              كلمة المرور
-            </label>
+            <div className="flex items-center justify-between mb-1.5">
+              <label htmlFor="auth-password" className="block text-sm font-bold text-[#1C1917]">
+                كلمة المرور
+              </label>
+              {mode === "login" && (
+                <Link
+                  href="/forgot-password"
+                  className="text-xs font-bold text-[#B86B77] hover:underline"
+                >
+                  نسيت كلمة السر؟
+                </Link>
+              )}
+            </div>
             <input
               id="auth-password"
               name="password"

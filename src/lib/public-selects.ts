@@ -25,6 +25,7 @@ export const PUBLIC_PRODUCT_SELECT = {
   fabricCareEn: true,
   priceMinor: true,
   compareAtPriceMinor: true,
+  sizeGuideJson: true,
   isFeatured: true,
   isOnOffer: true,
   isActive: true,

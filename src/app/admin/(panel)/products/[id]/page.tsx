@@ -40,6 +40,13 @@ export default async function EditProductPage({
         priceEgp: String(product.priceMinor / 100),
         compareAtEgp: product.compareAtPriceMinor ? String(product.compareAtPriceMinor / 100) : "",
         costPriceEgp: String(product.costPriceMinor / 100),
+        sizeGuideRows: Array.isArray(product.sizeGuideJson)
+          ? (product.sizeGuideJson as Array<{ size: string; weightAr: string; weightEn?: string }>).map((r) => ({
+              size: r.size,
+              weightAr: r.weightAr,
+              weightEn: r.weightEn || r.weightAr,
+            }))
+          : [],
         isFeatured: product.isFeatured,
         isOnOffer: product.isOnOffer,
         isActive: product.isActive,

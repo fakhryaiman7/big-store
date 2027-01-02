@@ -71,6 +71,7 @@ model User {
   sessions  Session[]
   addresses Address[]
   orders    Order[]
+  reviews   Review[]
 }
 
 model Session {
@@ -137,6 +138,7 @@ model Product {
   priceMinor          Int
   compareAtPriceMinor Int?
   costPriceMinor      Int      @default(0)
+  sizeGuideJson       Json?
   isFeatured          Boolean  @default(false)
   isOnOffer           Boolean  @default(false)
   isActive            Boolean  @default(true)
@@ -149,6 +151,7 @@ model Product {
   variants   ProductVariant[]
   packTiers  ProductPackTier[]
   orderItems OrderItem[]
+  reviews    Review[]
 
   @@index([categoryId])
   @@index([isActive, sortOrder])
@@ -349,4 +352,22 @@ model AdSpend {
 
   @@index([spendDate])
   @@index([platform])
+}
+
+model Review {
+  id            String   @id @default(cuid())
+  productId     String?
+  userId        String?
+  customerName  String
+  rating        Int
+  comment       String
+  screenshotUrl String?
+  isApproved    Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  user    User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([productId, isApproved])
+  @@index([isApproved, createdAt])
 }

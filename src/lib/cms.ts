@@ -102,6 +102,26 @@ export interface ShippingSettings {
   enableHighValueCodInsurance: boolean;
 }
 
+export interface SizeGuideRow {
+  size: string;
+  weightAr: string;
+  weightEn: string;
+}
+
+export interface SizeGuideSettings {
+  rows: SizeGuideRow[];
+}
+
+export const DEFAULT_SIZE_GUIDE_ROWS: SizeGuideRow[] = [
+  { size: "M", weightAr: "55–65 كجم", weightEn: "55–65 kg" },
+  { size: "L", weightAr: "65–75 كجم", weightEn: "65–75 kg" },
+  { size: "XL", weightAr: "75–85 كجم", weightEn: "75–85 kg" },
+  { size: "XXL", weightAr: "85–100 كجم", weightEn: "85–100 kg" },
+  { size: "3XL", weightAr: "100–115 كجم", weightEn: "100–115 kg" },
+  { size: "4XL", weightAr: "115–130 كجم", weightEn: "115–130 kg" },
+  { size: "5XL", weightAr: "130+ كجم", weightEn: "130+ kg" },
+];
+
 export interface AllSiteSettings {
   brand: BrandSettings;
   announcement: AnnouncementSettings;
@@ -111,6 +131,7 @@ export interface AllSiteSettings {
   footer: FooterSettings;
   invoice: InvoiceSettings;
   shipping: ShippingSettings;
+  sizeGuide: SizeGuideSettings;
 }
 
 export const DEFAULT_SITE_SETTINGS: AllSiteSettings = {
@@ -212,9 +233,9 @@ export const DEFAULT_SITE_SETTINGS: AllSiteSettings = {
     shippingPolicyEn:
       "Orders ship within 24 hours and arrive in 1–2 days for Sharqia/Cairo/Giza and 2–5 days nationwide with inspection before payment.",
     exchangePolicyAr:
-      "يمكن الاستبدال أو الاسترجاع خلال 14 يوماً من تاريخ الاستلام بشرط وجود المنتج بحالته الأصلية وبكامل تغليفه.",
+      "المعاينة قبل الاستلام: يمكنك فتح ومعاينة الطلب بالكامل أمام المندوب قبل الدفع. في حالة عدم القبول يتم إرجاع الطلب مع المندوب فوراً، ولا يوجد استرجاع أو استبدال بعد الاستلام ومغادرة المندوب.",
     exchangePolicyEn:
-      "Returns or exchanges are accepted within 14 days of delivery in original unworn condition with packaging.",
+      "Inspect before paying: You may open and inspect your full order in front of the courier before payment. If declined, return it immediately with the courier. No returns or exchanges after acceptance.",
   },
   footer: {
     copyrightAr: "جميع الحقوق محفوظة © بيج ستور BIG STORE",
@@ -230,6 +251,9 @@ export const DEFAULT_SITE_SETTINGS: AllSiteSettings = {
   shipping: {
     enableHighValueCodInsurance: false,
   },
+  sizeGuide: {
+    rows: DEFAULT_SIZE_GUIDE_ROWS,
+  },
 };
 
 export const SETTING_KEY_META: Record<keyof AllSiteSettings, { key: string; group: SettingGroup }> = {
@@ -241,6 +265,7 @@ export const SETTING_KEY_META: Record<keyof AllSiteSettings, { key: string; grou
   footer: { key: "footer", group: "FOOTER" },
   invoice: { key: "invoice", group: "INVOICE" },
   shipping: { key: "shipping", group: "INVOICE" },
+  sizeGuide: { key: "sizeGuide", group: "BRAND" },
 };
 
 export const CONTACT_SETTING_KEYS: ReadonlyArray<keyof ContactSettings> = [
@@ -296,6 +321,26 @@ export async function getSiteSettings(): Promise<AllSiteSettings> {
       footer: mergeSection(DEFAULT_SITE_SETTINGS.footer, map.get("footer")),
       invoice: mergeSection(DEFAULT_SITE_SETTINGS.invoice, map.get("invoice")),
       shipping: mergeSection(DEFAULT_SITE_SETTINGS.shipping, map.get("shipping")),
+      sizeGuide: (() => {
+        const raw = map.get("sizeGuide") as { rows?: unknown } | undefined;
+        if (raw && Array.isArray(raw.rows) && raw.rows.length > 0) {
+          const validRows = raw.rows
+            .filter(
+              (r): r is SizeGuideRow =>
+                Boolean(r) &&
+                typeof r === "object" &&
+                typeof (r as SizeGuideRow).size === "string" &&
+                typeof (r as SizeGuideRow).weightAr === "string"
+            )
+            .map((r) => ({
+              size: r.size,
+              weightAr: r.weightAr,
+              weightEn: typeof r.weightEn === "string" ? r.weightEn : r.weightAr,
+            }));
+          if (validRows.length > 0) return { rows: validRows };
+        }
+        return DEFAULT_SITE_SETTINGS.sizeGuide;
+      })(),
     };
   } catch {
     return DEFAULT_SITE_SETTINGS;

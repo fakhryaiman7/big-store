@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Search, X } from "lucide-react";
+import { Search, X, KeyRound, CheckCircle2 } from "lucide-react";
 import {
   formatDateDDMMYYYY,
   formatEgp,
@@ -32,6 +32,34 @@ interface CustomerRow {
 export default function CustomersClient({ initial }: { initial: CustomerRow[] }) {
   const [q, setQ] = useState("");
   const [selected, setSelected] = useState<CustomerRow | null>(null);
+  const [newPassword, setNewPassword] = useState("");
+  const [resetMsg, setResetMsg] = useState("");
+  const [resetErr, setResetErr] = useState("");
+  const [resetting, setResetting] = useState(false);
+
+  async function handleResetPassword(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selected) return;
+    setResetting(true);
+    setResetMsg("");
+    setResetErr("");
+    try {
+      const res = await fetch(`/api/admin/customers/${selected.id}/reset-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ newPassword }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setResetErr(data.error || "تعذر إعادة تعيين كلمة السر");
+        return;
+      }
+      setNewPassword("");
+      setResetMsg("تم تغيير كلمة السر بنجاح وإلغاء الجلسات القديمة.");
+    } finally {
+      setResetting(false);
+    }
+  }
 
   const filtered = initial.filter((c) => {
     if (!q) return true;
@@ -76,7 +104,16 @@ export default function CustomersClient({ initial }: { initial: CustomerRow[] })
                   .filter((o) => o.shipmentStatus === "DELIVERED" || o.shipmentStatus === "PARTIAL_RETURN")
                   .reduce((acc, o) => acc + o.collectedTotalMinor, 0);
                 return (
-                  <tr key={c.id} onClick={() => setSelected(c)} className="hover:bg-slate-50 cursor-pointer">
+                  <tr
+                    key={c.id}
+                    onClick={() => {
+                      setSelected(c);
+                      setNewPassword("");
+                      setResetMsg("");
+                      setResetErr("");
+                    }}
+                    className="hover:bg-slate-50 cursor-pointer"
+                  >
                     <td className="py-3 px-4">
                       <p className="font-bold text-slate-900">{c.name}</p>
                       <p className="text-xs text-slate-500">{c.email}</p>
@@ -114,6 +151,45 @@ export default function CustomersClient({ initial }: { initial: CustomerRow[] })
               </button>
             </div>
             <div className="flex-1 overflow-y-auto p-5 space-y-5">
+              {/* Admin Reset Customer Password */}
+              <form onSubmit={handleResetPassword} className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-3">
+                <div className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
+                  <KeyRound className="w-4 h-4 text-[#B86B77]" aria-hidden="true" />
+                  <span>إعادة تعيين كلمة السر للعميل</span>
+                </div>
+                {resetErr && (
+                  <p role="alert" className="text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg p-2">
+                    {resetErr}
+                  </p>
+                )}
+                {resetMsg && (
+                  <p role="status" className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg p-2 flex items-center gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{resetMsg}</span>
+                  </p>
+                )}
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    required
+                    minLength={6}
+                    dir="ltr"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="كلمة سر مؤقتة (6+ أحرف)"
+                    aria-label="كلمة سر مؤقتة جديدة"
+                    className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold"
+                  />
+                  <button
+                    type="submit"
+                    disabled={resetting}
+                    className="px-4 py-2 rounded-lg bg-[#111827] text-white text-xs font-bold hover:bg-[#B86B77] transition-colors disabled:opacity-50 shrink-0"
+                  >
+                    {resetting ? "…" : "إعادة تعيين كلمة السر"}
+                  </button>
+                </div>
+              </form>
+
               <div>
                 <h3 className="text-sm font-extrabold mb-2">العناوين المحفوظة</h3>
                 {selected.addresses.length === 0 ? (

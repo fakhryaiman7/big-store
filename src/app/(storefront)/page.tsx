@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Sparkles, ShieldCheck, Truck, Tag, Package, Clock } from "lucide-react";
+import { ArrowLeft, ArrowRight, Sparkles, ShieldCheck, Truck, Tag, Package, Clock, Star } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getSiteSettings, type TrustStripItem } from "@/lib/cms";
 import { getLocale, UI_DICT } from "@/lib/i18n";
@@ -28,7 +28,7 @@ function TrustIcon({ name }: { name: TrustStripItem["icon"] }) {
 }
 
 export default async function HomePage() {
-  const [locale, settings, categories, bestsellers] = await Promise.all([
+  const [locale, settings, categories, bestsellers, approvedReviews] = await Promise.all([
     getLocale(),
     getSiteSettings(),
     prisma.category.findMany({
@@ -50,6 +50,18 @@ export default async function HomePage() {
         images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }] },
         variants: { orderBy: { sku: "asc" } },
         packTiers: { where: { isActive: true }, orderBy: { minQuantity: "asc" } },
+      },
+    }),
+    prisma.review.findMany({
+      where: { isApproved: true },
+      orderBy: { createdAt: "desc" },
+      take: 6,
+      select: {
+        id: true,
+        customerName: true,
+        rating: true,
+        comment: true,
+        screenshotUrl: true,
       },
     }),
   ]);
@@ -251,6 +263,50 @@ export default async function HomePage() {
           ))}
         </div>
       </section>
+
+      {/* 5. Verified Customer Reviews (Only renders when at least 1 approved review exists) */}
+      {approvedReviews.length > 0 && (
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 pb-16 lg:pb-20">
+          <div className="text-center mb-10">
+            <h2 className="text-2xl sm:text-4xl font-extrabold text-[#1C1917]">
+              {locale === "ar" ? "آراء عملائنا" : "Customer Reviews"}
+            </h2>
+            <p className="text-sm sm:text-base text-[#6B6560] mt-2">
+              {locale === "ar"
+                ? "تقييمات ومحادثات حقيقية من عملاء استلموا طلباتهم من بيج ستور"
+                : "Verified reviews and real customer feedback from BIG STORE buyers"}
+            </p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {approvedReviews.map((r) => (
+              <article
+                key={r.id}
+                className="rounded-2xl bg-[#FAF6F4] border border-[#F0E6E2] p-4 space-y-3"
+              >
+                {r.screenshotUrl && (
+                  <img
+                    src={r.screenshotUrl}
+                    alt={r.customerName}
+                    width={420}
+                    height={300}
+                    loading="lazy"
+                    className="w-full h-52 object-cover rounded-xl border border-[#F0E6E2] bg-white"
+                  />
+                )}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-sm text-[#1C1917]">{r.customerName}</span>
+                  <span className="inline-flex items-center gap-0.5 text-amber-500">
+                    {Array.from({ length: r.rating }).map((_, idx) => (
+                      <Star key={idx} className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
+                    ))}
+                  </span>
+                </div>
+                <p className="text-sm text-[#6B6560] leading-relaxed">{r.comment}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

@@ -29,6 +29,12 @@ const packTierSchema = z.object({
   isActive: z.boolean().optional().default(true),
 });
 
+const sizeGuideRowSchema = z.object({
+  size: z.string().trim().min(1),
+  weightAr: z.string().trim().min(1),
+  weightEn: z.string().trim().optional().default(""),
+});
+
 const productCreateSchema = z.object({
   titleAr: z.string().trim().min(2),
   titleEn: z.string().trim().optional().default(""),
@@ -41,6 +47,7 @@ const productCreateSchema = z.object({
   priceMinor: z.number().int().min(100),
   compareAtPriceMinor: z.number().int().min(0).optional().nullable(),
   costPriceMinor: z.number().int().min(0).optional().default(0),
+  sizeGuideJson: z.array(sizeGuideRowSchema).optional().nullable(),
   isFeatured: z.boolean().optional().default(false),
   isOnOffer: z.boolean().optional().default(false),
   isActive: z.boolean().optional().default(true),
@@ -120,6 +127,7 @@ export async function POST(req: Request) {
         priceMinor: d.priceMinor,
         compareAtPriceMinor: d.compareAtPriceMinor && d.compareAtPriceMinor > 0 ? d.compareAtPriceMinor : null,
         costPriceMinor: d.costPriceMinor,
+        ...(d.sizeGuideJson && d.sizeGuideJson.length > 0 ? { sizeGuideJson: d.sizeGuideJson } : {}),
         isFeatured: d.isFeatured,
         isOnOffer: d.isOnOffer,
         isActive: d.isActive,

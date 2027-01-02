@@ -11,6 +11,8 @@ import {
   Minus,
   Plus,
   Sparkles,
+  Ruler,
+  X,
 } from "lucide-react";
 import { calcDiscountPercent, formatEgp, sanitizeSafeHref, type Locale } from "@/lib/format";
 import { calculateProductPackTotal, type PackTierInput } from "@/lib/pricing";
@@ -52,14 +54,22 @@ interface ProductDetailProps {
   };
   locale: Locale;
   messengerUrl: string;
+  sizeGuideRows?: Array<{ size: string; weightAr: string; weightEn: string }>;
 }
 
-export default function ProductDetailClient({ product, locale, messengerUrl }: ProductDetailProps) {
+export default function ProductDetailClient({
+  product,
+  locale,
+  messengerUrl,
+  sizeGuideRows = [],
+}: ProductDetailProps) {
   const router = useRouter();
   const { addItem } = useCart();
   const t = UI_DICT[locale];
 
   const [activeImageIdx, setActiveImageIdx] = useState(0);
+  const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
+  const isClothingCategory = product.category.slug !== "cosmetics";
 
   useEffect(() => {
     trackMetaEvent("ViewContent", {
@@ -315,16 +325,28 @@ export default function ProductDetailClient({ product, locale, messengerUrl }: P
           {/* Sizes */}
           {availableSizesForColor.length > 0 && (
             <div className="space-y-2.5">
-              <p className="text-sm font-bold text-[#1C1917]">
-                {locale === "ar" ? "المقاس:" : "Size:"}{" "}
-                {activeVariant && (
-                  <span className={`text-xs font-semibold ms-2 ${activeVariant.stock > 0 ? "text-emerald-700" : "text-[#DC2626]"}`}>
-                    {activeVariant.stock > 0
-                      ? `${t.inStock} (${activeVariant.stock})`
-                      : t.outOfStock}
-                  </span>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-bold text-[#1C1917]">
+                  {locale === "ar" ? "المقاس:" : "Size:"}{" "}
+                  {activeVariant && (
+                    <span className={`text-xs font-semibold ms-2 ${activeVariant.stock > 0 ? "text-emerald-700" : "text-[#DC2626]"}`}>
+                      {activeVariant.stock > 0
+                        ? `${t.inStock} (${activeVariant.stock})`
+                        : t.outOfStock}
+                    </span>
+                  )}
+                </p>
+                {isClothingCategory && sizeGuideRows.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSizeGuideOpen(true)}
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-[#B86B77] hover:underline"
+                  >
+                    <Ruler className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{locale === "ar" ? "دليل المقاسات بالوزن" : "Size Guide by Weight"}</span>
+                  </button>
                 )}
-              </p>
+              </div>
               <div className="flex flex-wrap gap-2">
                 {availableSizesForColor.map((v) => {
                   const selected = v.size === selectedSize;
@@ -448,6 +470,52 @@ export default function ProductDetailClient({ product, locale, messengerUrl }: P
           )}
         </div>
       </div>
+
+      {sizeGuideOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label={locale === "ar" ? "دليل المقاسات بالوزن" : "Size Guide"}>
+          <div className="fixed inset-0 bg-black/45" onClick={() => setSizeGuideOpen(false)} />
+          <div className="relative z-10 w-full max-w-md bg-white rounded-2xl border border-[#F0E6E2] p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-extrabold text-[#1C1917]">
+                {locale === "ar" ? "دليل المقاسات بالوزن" : "Size Guide by Weight"}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setSizeGuideOpen(false)}
+                aria-label="إغلاق"
+                className="p-1.5 rounded-lg hover:bg-[#FAF6F4]"
+              >
+                <X className="w-5 h-5" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="overflow-hidden rounded-xl border border-[#F0E6E2]">
+              <table className="w-full text-sm text-start">
+                <thead className="bg-[#FAF6F4] text-[#1C1917] text-xs font-extrabold">
+                  <tr>
+                    <th className="py-2.5 px-4 text-start">{locale === "ar" ? "المقاس" : "Size"}</th>
+                    <th className="py-2.5 px-4 text-start">{locale === "ar" ? "الوزن المناسب" : "Recommended Weight"}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#F0E6E2]">
+                  {sizeGuideRows.map((row, idx) => (
+                    <tr key={idx}>
+                      <td className="py-2.5 px-4 font-extrabold text-[#B86B77]">{row.size}</td>
+                      <td className="py-2.5 px-4 font-semibold text-[#1C1917]">
+                        {locale === "ar" ? row.weightAr : row.weightEn || row.weightAr}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="text-xs text-[#6B6560]">
+              {locale === "ar"
+                ? "الأوزان تقريبية — لو وزنك بين مقاسين ننصح باختيار المقاس الأكبر لراحة أكثر."
+                : "Weights are approximate — if between sizes, we recommend sizing up."}
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

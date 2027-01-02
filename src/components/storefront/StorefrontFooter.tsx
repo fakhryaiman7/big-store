@@ -66,6 +66,11 @@ export default function StorefrontFooter({
               </Link>
             </li>
             <li>
+              <Link href="/track-order" className="hover:text-[#B86B77] transition-colors duration-200">
+                {t.navTrackOrder}
+              </Link>
+            </li>
+            <li>
               <Link href="/account" className="hover:text-[#B86B77] transition-colors duration-200">
                 {locale === "ar" ? "حسابي وطلباتي" : "My Orders"}
               </Link>
