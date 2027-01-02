@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { SlidersHorizontal } from "lucide-react";
-import type { Locale } from "@/lib/format";
+import { formatSizeLabel, type Locale } from "@/lib/format";
 import { UI_DICT } from "@/lib/dict";
 import ProductCard, { type StorefrontProductCardData } from "./ProductCard";
 
@@ -89,7 +89,7 @@ export default function CatalogClient({
             <option value="">{locale === "ar" ? "كل المقاسات" : "All Sizes"}</option>
             {sizes.map((s) => (
               <option key={s} value={s}>
-                {s}
+                {formatSizeLabel(s, locale)}
               </option>
             ))}
           </select>

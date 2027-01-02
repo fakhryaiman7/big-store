@@ -139,3 +139,31 @@ export function sanitizeSafeHref(url: string | null | undefined, fallback = "/")
     return fallback;
   }
 }
+
+export const OFFICIAL_SIZE_PRESETS = [
+  "L",
+  "XL",
+  "2XL",
+  "3XL",
+  "4XL",
+  "5XL",
+  "7XL",
+  "مقاس خاص",
+  "ONE_SIZE",
+] as const;
+
+export function formatSizeLabel(size: string, locale: Locale): string {
+  if (size === "مقاس خاص") {
+    return locale === "en" ? "Special Size" : "مقاس خاص";
+  }
+  if (size === "ONE_SIZE") {
+    return locale === "en" ? "One Size" : "مقاس موحد";
+  }
+  return size;
+}
+
+export function mergeOrderedSizes(dbSizes: string[]): string[] {
+  const presetSet = new Set<string>(OFFICIAL_SIZE_PRESETS);
+  const extras = Array.from(new Set(dbSizes.filter((s) => s && !presetSet.has(s))));
+  return [...OFFICIAL_SIZE_PRESETS, ...extras];
+}

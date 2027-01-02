@@ -114,13 +114,14 @@ export interface SizeGuideSettings {
 }
 
 export const DEFAULT_SIZE_GUIDE_ROWS: SizeGuideRow[] = [
-  { size: "M", weightAr: "55–65 كجم", weightEn: "55–65 kg" },
-  { size: "L", weightAr: "65–75 كجم", weightEn: "65–75 kg" },
-  { size: "XL", weightAr: "75–85 كجم", weightEn: "75–85 kg" },
-  { size: "XXL", weightAr: "85–100 كجم", weightEn: "85–100 kg" },
-  { size: "3XL", weightAr: "100–115 كجم", weightEn: "100–115 kg" },
-  { size: "4XL", weightAr: "115–130 كجم", weightEn: "115–130 kg" },
-  { size: "5XL", weightAr: "130+ كجم", weightEn: "130+ kg" },
+  { size: "L", weightAr: "40 – 45 كجم", weightEn: "40 – 45 kg" },
+  { size: "XL", weightAr: "45 – 55 كجم", weightEn: "45 – 55 kg" },
+  { size: "2XL", weightAr: "55 – 65 كجم", weightEn: "55 – 65 kg" },
+  { size: "3XL", weightAr: "65 – 75 كجم", weightEn: "65 – 75 kg" },
+  { size: "4XL", weightAr: "75 – 85 كجم", weightEn: "75 – 85 kg" },
+  { size: "5XL", weightAr: "85 – 100 كجم", weightEn: "85 – 100 kg" },
+  { size: "7XL", weightAr: "100 – 115 كجم", weightEn: "100 – 115 kg" },
+  { size: "مقاس خاص", weightAr: "من 115 كجم فأكثر", weightEn: "115+ kg" },
 ];
 
 export interface AllSiteSettings {

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Plus, Trash2, Star, ArrowRight, Save } from "lucide-react";
 import ImageUploader from "./ImageUploader";
-import { calcDiscountPercent, formatEgp } from "@/lib/format";
+import { calcDiscountPercent, formatEgp, OFFICIAL_SIZE_PRESETS } from "@/lib/format";
 
 interface ProductEditorData {
   id?: string;
@@ -405,6 +405,7 @@ export default function ProductEditorClient({
               : costMinorPreview;
             const rowProfitMinor = priceMinorPreview - effectiveCostMinor;
             const isRowLoss = effectiveCostMinor > 0 && priceMinorPreview <= effectiveCostMinor;
+            const isPresetSize = (OFFICIAL_SIZE_PRESETS as readonly string[]).includes(v.size);
 
             return (
               <div key={idx} className="bg-slate-50 p-3 rounded-xl space-y-2">
@@ -413,9 +414,38 @@ export default function ProductEditorClient({
                     <label className="block text-[11px] font-bold mb-1">SKU</label>
                     <input required value={v.sku} onChange={(e) => setVariants((p) => p.map((x, i) => i === idx ? { ...x, sku: e.target.value } : x))} className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-mono" />
                   </div>
-                  <div className="sm:col-span-1">
+                  <div className="sm:col-span-2">
                     <label className="block text-[11px] font-bold mb-1">المقاس</label>
-                    <input required value={v.size} onChange={(e) => setVariants((p) => p.map((x, i) => i === idx ? { ...x, size: e.target.value } : x))} className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm" />
+                    <select
+                      aria-label={`اختر المقاس للصف ${idx + 1}`}
+                      value={isPresetSize ? v.size : "__CUSTOM__"}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val === "__CUSTOM__") {
+                          setVariants((p) => p.map((x, i) => i === idx ? { ...x, size: isPresetSize ? "" : x.size } : x));
+                        } else {
+                          setVariants((p) => p.map((x, i) => i === idx ? { ...x, size: val } : x));
+                        }
+                      }}
+                      className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm font-semibold"
+                    >
+                      {OFFICIAL_SIZE_PRESETS.map((sz) => (
+                        <option key={sz} value={sz}>
+                          {sz === "ONE_SIZE" ? "ONE_SIZE (مقاس موحد)" : sz}
+                        </option>
+                      ))}
+                      <option value="__CUSTOM__">مقاس مخصص…</option>
+                    </select>
+                    {!isPresetSize && (
+                      <input
+                        required
+                        value={v.size}
+                        onChange={(e) => setVariants((p) => p.map((x, i) => i === idx ? { ...x, size: e.target.value } : x))}
+                        placeholder="اكتب المقاس…"
+                        aria-label={`مقاس مخصص للصف ${idx + 1}`}
+                        className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                      />
+                    )}
                   </div>
                   <div className="sm:col-span-2">
                     <label className="block text-[11px] font-bold mb-1">اللون (عربي)</label>
@@ -425,9 +455,9 @@ export default function ProductEditorClient({
                     <label className="block text-[11px] font-bold mb-1">Hex</label>
                     <input type="color" value={v.colorHex} onChange={(e) => setVariants((p) => p.map((x, i) => i === idx ? { ...x, colorHex: e.target.value } : x))} className="w-full h-9 rounded-lg border border-slate-300 cursor-pointer" />
                   </div>
-                  <div className="sm:col-span-2">
+                  <div className="sm:col-span-1">
                     <label className="block text-[11px] font-bold mb-1">الكمية</label>
-                    <input type="number" min={0} required value={v.stock} onChange={(e) => setVariants((p) => p.map((x, i) => i === idx ? { ...x, stock: Number(e.target.value) } : x))} className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm tabular-nums" />
+                    <input type="number" min={0} required value={v.stock} onChange={(e) => setVariants((p) => p.map((x, i) => i === idx ? { ...x, stock: Number(e.target.value) } : x))} className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm tabular-nums" />
                   </div>
                   <div className="sm:col-span-3">
                     <label className="block text-[11px] font-bold mb-1">سعر الشراء للمقاس (ج.م)</label>

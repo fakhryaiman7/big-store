@@ -15,7 +15,7 @@ import {
   X,
   ChevronDown,
 } from "lucide-react";
-import { calcDiscountPercent, formatEgp, sanitizeSafeHref, type Locale } from "@/lib/format";
+import { calcDiscountPercent, formatEgp, formatSizeLabel, sanitizeSafeHref, type Locale } from "@/lib/format";
 import { calculateProductPackTotal, type PackTierInput } from "@/lib/pricing";
 import { trackMetaEvent } from "@/lib/meta-pixel";
 import { UI_DICT } from "@/lib/dict";
@@ -782,7 +782,9 @@ export default function ProductDetailClient({
                 <tbody className="divide-y divide-[#F0E6E2]">
                   {sizeGuideRows.map((row, idx) => (
                     <tr key={idx}>
-                      <td className="py-2.5 px-4 font-extrabold text-[#B86B77]">{row.size}</td>
+                      <td className="py-2.5 px-4 font-extrabold text-[#B86B77]">
+                        {formatSizeLabel(row.size, locale)}
+                      </td>
                       <td className="py-2.5 px-4 font-semibold text-[#1C1917]">
                         {locale === "ar" ? row.weightAr : row.weightEn || row.weightAr}
                       </td>

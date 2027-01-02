@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { prisma } from "@/lib/prisma";
 import { getLocale } from "@/lib/i18n";
+import { mergeOrderedSizes } from "@/lib/format";
 import { PUBLIC_PRODUCT_SELECT, PUBLIC_VARIANT_SELECT } from "@/lib/public-selects";
 import CatalogClient from "@/components/storefront/CatalogClient";
 import type { Prisma } from "@prisma/client";
@@ -53,7 +54,7 @@ export default async function OffersPage({
       <CatalogClient
         products={products}
         categories={categories}
-        sizes={variants.map((v) => v.size)}
+        sizes={mergeOrderedSizes(variants.map((v) => v.size))}
         locale={locale}
         offersOnlyPage
       />
