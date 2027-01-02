@@ -35,6 +35,11 @@ export default async function AdminReturnsPage() {
           code: true,
         },
       },
+      governorate: {
+        select: {
+          shippingFeeMinor: true,
+        },
+      },
       items: {
         select: {
           id: true,
@@ -53,7 +58,11 @@ export default async function AdminReturnsPage() {
     recipientPhone: o.recipientPhone,
     governorateNameAr: o.governorateNameAr,
     shipmentStatus: o.shipmentStatus,
-    returnedValueMinor: calcOrderReturnedValueMinor(o),
+    returnedValueMinor: calcOrderReturnedValueMinor({
+      ...o,
+      governorateShippingFeeMinor: o.governorate?.shippingFeeMinor ?? 0,
+      hasLineItems: o.items.length > 0,
+    }),
     shippingFeeMinor: o.shippingFeeMinor,
     collectedTotalMinor: o.collectedTotalMinor,
     adminNotes: o.adminNotes,

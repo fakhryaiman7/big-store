@@ -26,8 +26,13 @@ export function isReturnedStatus(status: ShipmentStatus): boolean {
 }
 
 /**
- * Computes the returned goods value (minor units) for a single returned/partial-return
- * order using the exact same formula as src/lib/profit.ts so totals reconcile 1:1.
+ * Computes the pure returned goods value (minor units, strictly excluding shipping)
+ * for a single returned/partial-return order.
+ *
+ * For historical courier-imported orders without SKU line items (`hasLineItems = false`),
+ * `entryTotalMinor` always includes the governorate's shipping fee even when the courier
+ * recorded `shippingFeeMinor = 0` (e.g. cancelled before shipping). In that case we subtract
+ * `governorateShippingFeeMinor` so the displayed value is pure goods without shipping.
  */
 export function calcOrderReturnedValueMinor(order: {
   shipmentStatus: ShipmentStatus;
@@ -36,24 +41,51 @@ export function calcOrderReturnedValueMinor(order: {
   entryTotalMinor: number;
   collectedTotalMinor: number;
   shippingFeeMinor: number;
+  governorateShippingFeeMinor?: number | null;
+  hasLineItems?: boolean;
 }): number {
-  const entryNetMinor = Math.max(0, order.entryTotalMinor - order.shippingFeeMinor);
-  const collectedNetMinor = Math.max(0, order.collectedTotalMinor - order.shippingFeeMinor);
+  const effectiveShipMinor =
+    order.hasLineItems
+      ? order.shippingFeeMinor
+      : order.shippingFeeMinor > 0
+        ? order.shippingFeeMinor
+        : Math.max(0, order.governorateShippingFeeMinor ?? 0);
+
+  const entryGoodsMinor = Math.max(0, order.entryTotalMinor - effectiveShipMinor);
+  const collectedGoodsMinor =
+    order.collectedTotalMinor > 0
+      ? Math.max(0, order.collectedTotalMinor - effectiveShipMinor)
+      : 0;
   const subtotalNetMinor = Math.max(0, order.subtotalMinor - order.discountMinor);
 
-  if (order.shipmentStatus === "PARTIAL_RETURN") {
-    const grossOrderMinor = Math.max(entryNetMinor, subtotalNetMinor);
-    const netOrderMinor = Math.min(grossOrderMinor, collectedNetMinor);
-    return Math.max(0, grossOrderMinor - netOrderMinor);
-  }
-
-  if (order.shipmentStatus === "RETURNED" || order.shipmentStatus === "RETURNED_TO_SENDER") {
-    if (collectedNetMinor > 0) {
-      const grossOrderMinor = Math.max(entryNetMinor, subtotalNetMinor);
-      const netOrderMinor = Math.min(grossOrderMinor, collectedNetMinor);
+  if (order.hasLineItems) {
+    if (order.shipmentStatus === "PARTIAL_RETURN") {
+      const grossOrderMinor = Math.max(entryGoodsMinor, subtotalNetMinor);
+      const netOrderMinor = Math.min(grossOrderMinor, collectedGoodsMinor);
       return Math.max(0, grossOrderMinor - netOrderMinor);
     }
-    return subtotalNetMinor > 0 ? subtotalNetMinor : entryNetMinor;
+
+    if (order.shipmentStatus === "RETURNED" || order.shipmentStatus === "RETURNED_TO_SENDER") {
+      if (collectedGoodsMinor > 0) {
+        const grossOrderMinor = Math.max(entryGoodsMinor, subtotalNetMinor);
+        const netOrderMinor = Math.min(grossOrderMinor, collectedGoodsMinor);
+        return Math.max(0, grossOrderMinor - netOrderMinor);
+      }
+      return subtotalNetMinor > 0 ? subtotalNetMinor : entryGoodsMinor;
+    }
+
+    return 0;
+  }
+
+  if (
+    order.shipmentStatus === "PARTIAL_RETURN" ||
+    order.shipmentStatus === "RETURNED" ||
+    order.shipmentStatus === "RETURNED_TO_SENDER"
+  ) {
+    if (collectedGoodsMinor > 0) {
+      return Math.max(0, entryGoodsMinor - Math.min(entryGoodsMinor, collectedGoodsMinor));
+    }
+    return entryGoodsMinor;
   }
 
   return 0;

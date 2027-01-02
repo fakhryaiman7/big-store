@@ -284,7 +284,7 @@ export default function ReturnsTrackerClient({
               data-testid="returns-unreceived-value"
               className="text-sm font-bold text-rose-700 mt-1 tabular-nums"
             >
-              قيمة البضاعة: {formatEgp(stats.unreceivedValueMinor, "ar")}
+              قيمة البضاعة (بدون الشحن): {formatEgp(stats.unreceivedValueMinor, "ar")}
             </p>
           </div>
         </div>
@@ -309,7 +309,7 @@ export default function ReturnsTrackerClient({
               data-testid="returns-received-value"
               className="text-sm font-bold text-emerald-800 mt-1 tabular-nums"
             >
-              قيمة البضاعة: {formatEgp(stats.receivedValueMinor, "ar")}
+              قيمة البضاعة (بدون الشحن): {formatEgp(stats.receivedValueMinor, "ar")}
             </p>
           </div>
         </div>
@@ -329,7 +329,7 @@ export default function ReturnsTrackerClient({
               {stats.totalCount} طرد
             </p>
             <p className="text-sm font-bold text-slate-600 mt-1 tabular-nums">
-              إجمالي القيمة: {formatEgp(stats.totalValueMinor, "ar")}
+              قيمة البضاعة (بدون الشحن): {formatEgp(stats.totalValueMinor, "ar")}
             </p>
           </div>
         </div>
@@ -488,7 +488,7 @@ export default function ReturnsTrackerClient({
                 <th className="py-3 px-3 text-start font-bold">التاريخ / الفاتورة</th>
                 <th className="py-3 px-3 text-start font-bold">المستلم والمحافظة</th>
                 <th className="py-3 px-3 text-start font-bold">حالة شركة الشحن</th>
-                <th className="py-3 px-3 text-start font-bold">قيمة المرتجع (ج.م)</th>
+                <th className="py-3 px-3 text-start font-bold">قيمة البضاعة (بدون الشحن)</th>
                 <th className="py-3 px-3 text-start font-bold min-w-[270px]">
                   حالة الاستلام عندك
                 </th>

@@ -186,6 +186,11 @@ export async function getProfitReport({
         shippingFeeMinor: true,
         collectedTotalMinor: true,
         createdAt: true,
+        governorate: {
+          select: {
+            shippingFeeMinor: true,
+          },
+        },
         items: {
           select: {
             productId: true,
@@ -277,7 +282,13 @@ export async function getProfitReport({
     totalOrdersCount += 1;
     ch.ordersCount += 1;
 
-    const entryNetMinor = Math.max(0, o.entryTotalMinor - o.shippingFeeMinor);
+    const hasLineItems = o.items.length > 0;
+    const effectiveGoodsShipMinor = hasLineItems
+      ? o.shippingFeeMinor
+      : o.shippingFeeMinor > 0
+        ? o.shippingFeeMinor
+        : Math.max(0, o.governorate?.shippingFeeMinor ?? 0);
+    const entryNetMinor = Math.max(0, o.entryTotalMinor - effectiveGoodsShipMinor);
     const collectedNetMinor = Math.max(0, o.collectedTotalMinor - o.shippingFeeMinor);
     const subtotalNetMinor = Math.max(0, o.subtotalMinor - o.discountMinor);
 
@@ -363,7 +374,7 @@ export async function getProfitReport({
       finalizedOrdersCount += 1;
       returnedOrdersAllCount += 1;
 
-      grossOrderMinor = Math.max(entryNetMinor, subtotalNetMinor);
+      grossOrderMinor = hasLineItems ? Math.max(entryNetMinor, subtotalNetMinor) : entryNetMinor;
       netOrderMinor = Math.min(grossOrderMinor, collectedNetMinor);
       returnedOrderMinor = grossOrderMinor - netOrderMinor;
 
@@ -389,14 +400,18 @@ export async function getProfitReport({
       returnedOrdersAllCount += 1;
 
       if (collectedNetMinor > 0) {
-        grossOrderMinor = Math.max(entryNetMinor, subtotalNetMinor);
+        grossOrderMinor = hasLineItems ? Math.max(entryNetMinor, subtotalNetMinor) : entryNetMinor;
         netOrderMinor = Math.min(grossOrderMinor, collectedNetMinor);
         returnedOrderMinor = grossOrderMinor - netOrderMinor;
         partialDeliveredCount += 1;
         ch.deliveredRevenueMinor += netOrderMinor;
         ch.netProfitMinor += netOrderMinor;
       } else {
-        grossOrderMinor = subtotalNetMinor > 0 ? subtotalNetMinor : entryNetMinor;
+        grossOrderMinor = hasLineItems
+          ? subtotalNetMinor > 0
+            ? subtotalNetMinor
+            : entryNetMinor
+          : entryNetMinor;
         netOrderMinor = 0;
         returnedOrderMinor = grossOrderMinor;
       }
