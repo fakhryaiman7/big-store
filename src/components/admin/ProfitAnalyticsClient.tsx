@@ -14,6 +14,11 @@ import {
   CheckCircle2,
   Minus,
   Equal,
+  Truck,
+  Banknote,
+  Receipt,
+  FileMinus,
+  Landmark,
 } from "lucide-react";
 import {
   formatDateDDMMYYYY,
@@ -82,6 +87,11 @@ export default function ProfitAnalyticsClient({
   }
 
   const netPositive = report.finalNetProfitMinor >= 0;
+  const formatNum = (minor: number) =>
+    new Intl.NumberFormat("en-EG", {
+      minimumFractionDigits: minor % 100 === 0 ? 0 : 2,
+      maximumFractionDigits: 2,
+    }).format(minor / 100);
   const returnedOrdersShippingLossSum = report.returnedOrders.reduce(
     (acc, r) => acc + r.shippingLossMinor,
     0
@@ -324,6 +334,134 @@ export default function ProfitAnalyticsClient({
             </span>
           </div>
           <p className="text-[11px] text-slate-500">صافي المبيعات − التكلفة − خسارة الشحن − الإعلانات</p>
+        </div>
+      </div>
+
+      {/* Courier & Shipping Reconciliation Strip */}
+      <div
+        className={`bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-4 ${
+          loading ? "opacity-70" : ""
+        }`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
+              تفاصيل الشحن والتحصيل (مطابق لفواتير PDF)
+            </h3>
+            <p className="text-xs text-slate-500 mt-0.5">
+              ملخص الشحن والتحصيل — مطابق لفواتير شركة الشحن
+            </p>
+          </div>
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200 tabular-nums">
+            <span>{report.courierShipmentCount} شحنة</span>
+            <span aria-hidden="true">·</span>
+            <span>{report.courierPickupCount} سند بيك أب</span>
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 items-stretch">
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 flex flex-col justify-between gap-2">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-bold text-slate-600 leading-snug">
+                إجمالي الشحنات عند الإدخال (شامل الشحن)
+              </span>
+              <span className="w-7 h-7 rounded-lg flex items-center justify-center bg-white border border-slate-200 text-slate-700 shrink-0">
+                <Truck className="w-3.5 h-3.5" aria-hidden="true" />
+              </span>
+            </div>
+            <div>
+              <p className="text-lg font-extrabold text-slate-900 tabular-nums">
+                {formatEgp(report.courierEntryTotalMinor, "ar")}
+              </p>
+              <p className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
+                {report.courierShipmentCount} شحنة
+              </p>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 flex flex-col justify-between gap-2">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-bold text-slate-600 leading-snug">
+                إجمالي المحصّل من العملاء
+              </span>
+              <span className="w-7 h-7 rounded-lg flex items-center justify-center bg-white border border-slate-200 text-emerald-700 shrink-0">
+                <Banknote className="w-3.5 h-3.5" aria-hidden="true" />
+              </span>
+            </div>
+            <div>
+              <p className="text-lg font-extrabold text-slate-900 tabular-nums">
+                {formatEgp(report.courierCollectedTotalMinor, "ar")}
+              </p>
+              <p className="text-[11px] text-slate-500 mt-0.5">إجمالي التحصيل من المندوبين</p>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 flex flex-col justify-between gap-2">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-bold text-slate-600 leading-snug">
+                إجمالي مصاريف الشحن المخصومة
+              </span>
+              <span className="w-7 h-7 rounded-lg flex items-center justify-center bg-white border border-slate-200 text-amber-700 shrink-0">
+                <Receipt className="w-3.5 h-3.5" aria-hidden="true" />
+              </span>
+            </div>
+            <div>
+              <p className="text-lg font-extrabold text-slate-900 tabular-nums">
+                {formatEgp(report.courierTotalShippingMinor, "ar")}
+              </p>
+              <div className="mt-1.5 space-y-0.5 text-[11px] text-slate-600 tabular-nums">
+                <p>شحن المسلّم والجزئي: {formatEgp(report.courierDeliveredAndPartialShippingMinor, "ar")}</p>
+                <p>شحن مرتجع دفعه العميل: {formatEgp(report.courierCustomerPaidReturnShippingMinor, "ar")}</p>
+                <p className="text-rose-700 font-semibold">
+                  خسارة شحن مرتجعات عليك: {formatEgp(report.courierMerchantReturnShippingLossMinor, "ar")}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 flex flex-col justify-between gap-2">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-bold text-slate-600 leading-snug">
+                خصم سندات البيك أب
+              </span>
+              <span className="w-7 h-7 rounded-lg flex items-center justify-center bg-white border border-slate-200 text-rose-700 shrink-0">
+                <FileMinus className="w-3.5 h-3.5" aria-hidden="true" />
+              </span>
+            </div>
+            <div>
+              <p className="text-lg font-extrabold text-rose-700 tabular-nums">
+                {formatEgp(report.courierPickupFeesMinor, "ar")}
+              </p>
+              <p className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
+                {report.courierPickupCount} سند بيك أب
+              </p>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 flex flex-col justify-between gap-2">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-bold text-emerald-900 leading-snug">
+                صافي السداد من شركة الشحن
+              </span>
+              <span className="w-7 h-7 rounded-lg flex items-center justify-center bg-emerald-100 text-emerald-700 shrink-0">
+                <Landmark className="w-3.5 h-3.5" aria-hidden="true" />
+              </span>
+            </div>
+            <div>
+              <p className="text-lg font-extrabold text-emerald-800 tabular-nums">
+                {formatEgp(report.courierNetSettlementMinor, "ar")}
+              </p>
+              <p className="mt-1 inline-flex flex-wrap items-center gap-1 text-[11px] font-bold text-emerald-800 tabular-nums">
+                <span>{formatNum(report.courierCollectedTotalMinor)}</span>
+                <span aria-hidden="true">−</span>
+                <span>{formatNum(report.courierTotalShippingMinor)}</span>
+                <span aria-hidden="true">−</span>
+                <span>{formatNum(report.courierPickupFeesMinor)}</span>
+                <span aria-hidden="true">=</span>
+                <span>{formatEgp(report.courierNetSettlementMinor, "ar")}</span>
+              </p>
+            </div>
+          </div>
         </div>
       </div>
 

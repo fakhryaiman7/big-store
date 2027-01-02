@@ -48,6 +48,16 @@ export interface ProfitReport {
   netSalesMinor: number;
   partialDeliveredCount: number;
   pickupFeeLossMinor: number;
+  courierShipmentCount: number;
+  courierEntryTotalMinor: number;
+  courierCollectedTotalMinor: number;
+  courierTotalShippingMinor: number;
+  courierDeliveredAndPartialShippingMinor: number;
+  courierCustomerPaidReturnShippingMinor: number;
+  courierMerchantReturnShippingLossMinor: number;
+  courierPickupCount: number;
+  courierPickupFeesMinor: number;
+  courierNetSettlementMinor: number;
   returnedOrders: ReturnedOrderDetailRow[];
   totalOrdersCount: number;
   deliveredOrdersCount: number;
@@ -206,6 +216,15 @@ export async function getProfitReport({
   let pickupFeeLossMinor = 0;
   let cogsMinor = 0;
   let returnShippingLossMinor = 0;
+  let courierShipmentCount = 0;
+  let courierEntryTotalMinor = 0;
+  let courierCollectedTotalMinor = 0;
+  let courierTotalShippingMinor = 0;
+  let courierDeliveredAndPartialShippingMinor = 0;
+  let courierCustomerPaidReturnShippingMinor = 0;
+  let courierMerchantReturnShippingLossMinor = 0;
+  let courierPickupCount = 0;
+  let courierPickupFeesMinor = 0;
   const returnedOrders: ReturnedOrderDetailRow[] = [];
 
   const channelMap = new Map<OrderSource, ChannelBreakdownRow>();
@@ -250,6 +269,8 @@ export async function getProfitReport({
     }
 
     if (isPickupRow) {
+      courierPickupCount += 1;
+      courierPickupFeesMinor += o.shippingFeeMinor;
       continue;
     }
 
@@ -259,6 +280,28 @@ export async function getProfitReport({
     const entryNetMinor = Math.max(0, o.entryTotalMinor - o.shippingFeeMinor);
     const collectedNetMinor = Math.max(0, o.collectedTotalMinor - o.shippingFeeMinor);
     const subtotalNetMinor = Math.max(0, o.subtotalMinor - o.discountMinor);
+
+    if (
+      o.shipmentStatus === "DELIVERED" ||
+      o.shipmentStatus === "PARTIAL_RETURN" ||
+      o.shipmentStatus === "RETURNED" ||
+      o.shipmentStatus === "RETURNED_TO_SENDER"
+    ) {
+      courierShipmentCount += 1;
+      courierEntryTotalMinor += o.entryTotalMinor;
+      courierCollectedTotalMinor += o.collectedTotalMinor;
+      courierTotalShippingMinor += o.shippingFeeMinor;
+
+      if (o.shipmentStatus === "DELIVERED" || o.shipmentStatus === "PARTIAL_RETURN") {
+        courierDeliveredAndPartialShippingMinor += o.shippingFeeMinor;
+      } else if (collectedNetMinor > 0) {
+        courierDeliveredAndPartialShippingMinor += o.shippingFeeMinor;
+      } else if (o.collectedTotalMinor > 0) {
+        courierCustomerPaidReturnShippingMinor += o.shippingFeeMinor;
+      } else {
+        courierMerchantReturnShippingLossMinor += o.shippingFeeMinor;
+      }
+    }
 
     let grossOrderMinor = 0;
     let returnedOrderMinor = 0;
@@ -411,6 +454,9 @@ export async function getProfitReport({
     })
     .sort((a, b) => b.netProfitMinor - a.netProfitMinor);
 
+  const courierNetSettlementMinor =
+    courierCollectedTotalMinor - courierTotalShippingMinor - courierPickupFeesMinor;
+
   return {
     range,
     from: bounds.fromLabel,
@@ -423,6 +469,16 @@ export async function getProfitReport({
     netSalesMinor,
     partialDeliveredCount,
     pickupFeeLossMinor,
+    courierShipmentCount,
+    courierEntryTotalMinor,
+    courierCollectedTotalMinor,
+    courierTotalShippingMinor,
+    courierDeliveredAndPartialShippingMinor,
+    courierCustomerPaidReturnShippingMinor,
+    courierMerchantReturnShippingLossMinor,
+    courierPickupCount,
+    courierPickupFeesMinor,
+    courierNetSettlementMinor,
     returnedOrders,
     totalOrdersCount,
     deliveredOrdersCount,

@@ -45,9 +45,6 @@ export default async function AdminOverviewPage() {
     getProfitReport({ range: "all" }),
   ]);
 
-  const totalSalesMinor = orders
-    .filter((o) => o.shipmentStatus !== "CANCELLED" && o.shipmentStatus !== "RETURNED" && o.shipmentStatus !== "RETURNED_TO_SENDER")
-    .reduce((acc, o) => acc + o.collectedTotalMinor, 0);
   const newOrdersCount = orders.filter((o) => o.shipmentStatus === "PENDING").length;
   const shippedOrdersCount = orders.filter((o) => o.shipmentStatus === "SHIPPED" || o.shipmentStatus === "CONFIRMED").length;
 
@@ -72,7 +69,7 @@ export default async function AdminOverviewPage() {
   const chartData = Array.from(dayMap.values());
 
   const kpis = [
-    { label: "إجمالي المبيعات", value: formatEgp(totalSalesMinor, "ar"), icon: TrendingUp, tone: "text-emerald-700 bg-emerald-50" },
+    { label: "صافي المبيعات الفعلية", value: formatEgp(profitReport.netSalesMinor, "ar"), icon: TrendingUp, tone: "text-emerald-700 bg-emerald-50" },
     { label: "إجمالي الطلبات", value: `${orders.length} (${newOrdersCount} جديد)`, icon: ShoppingCart, tone: "text-blue-700 bg-blue-50" },
     { label: "طلبات قيد التجهيز/الشحن", value: String(shippedOrdersCount), icon: Truck, tone: "text-slate-700 bg-slate-100" },
     { label: "تنبيهات نفاذ المخزون", value: String(lowStockVariants.length), icon: AlertTriangle, tone: "text-rose-700 bg-rose-50" },
