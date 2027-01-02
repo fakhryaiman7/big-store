@@ -96,6 +96,7 @@ export interface InvoiceSettings {
   logoUrl: string;
   defaultPaidFrom: string;
   defaultPaidTo: string;
+  senderPhone: string;
 }
 
 export interface ShippingSettings {
@@ -247,6 +248,7 @@ export const DEFAULT_SITE_SETTINGS: AllSiteSettings = {
     logoUrl: "",
     defaultPaidFrom: "من الشركة",
     defaultPaidTo: "للعميل",
+    senderPhone: "01050602695",
   },
   shipping: {
     enableHighValueCodInsurance: false,

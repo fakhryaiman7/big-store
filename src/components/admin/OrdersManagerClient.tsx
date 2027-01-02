@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { Search, Download, X, Save, Plus, Copy, Check, ChevronDown } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import Link from "next/link";
+import { Search, Download, X, Save, Plus, Copy, Check, ChevronDown, Printer } from "lucide-react";
 import {
   ALL_ORDER_SOURCES,
   ALL_SHIPMENT_STATUSES,
@@ -64,14 +65,17 @@ export default function OrdersManagerClient({
   products: initialProducts,
   governorates,
   customers,
+  initialOpenOrderId = null,
 }: {
   initialOrders: OrderRow[];
   products: ManualOrderProduct[];
   governorates: ManualOrderGovernorate[];
   customers: ReturningCustomerHint[];
+  initialOpenOrderId?: string | null;
 }) {
   const [orders, setOrders] = useState(initialOrders);
   const [products, setProducts] = useState(initialProducts);
+  const lastOpenedParamRef = useRef<string | null>(null);
   const [q, setQ] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [sourceFilter, setSourceFilter] = useState<string>("");
@@ -91,6 +95,23 @@ export default function OrdersManagerClient({
   const [collectedEgp, setCollectedEgp] = useState("");
   const [shippingEgp, setShippingEgp] = useState("");
   const [adminNotes, setAdminNotes] = useState("");
+
+  useEffect(() => {
+    setOrders(initialOrders);
+  }, [initialOrders]);
+
+  useEffect(() => {
+    if (!initialOpenOrderId) {
+      lastOpenedParamRef.current = null;
+      return;
+    }
+    if (lastOpenedParamRef.current === initialOpenOrderId) return;
+    const found = orders.find((o) => o.id === initialOpenOrderId);
+    if (found) {
+      lastOpenedParamRef.current = initialOpenOrderId;
+      openDrawer(found);
+    }
+  }, [initialOpenOrderId, orders]);
 
   function openDrawer(order: OrderRow) {
     setActiveOrder(order);
@@ -130,6 +151,7 @@ export default function OrdersManagerClient({
         const updated = { ...data.order, createdAt: data.order.createdAt };
         setOrders((prev) => prev.map((o) => (o.id === activeOrder.id ? updated : o)));
         setActiveOrder(null);
+        window.dispatchEvent(new CustomEvent("bigstore:orders-updated"));
       }
     } finally {
       setSaving(false);
@@ -141,7 +163,17 @@ export default function OrdersManagerClient({
     if (sourceFilter && o.orderSource !== sourceFilter) return false;
     if (q) {
       const s = q.toLowerCase();
-      const courierExportHref = (() => {
+      return (
+        o.orderNumber.toLowerCase().includes(s) ||
+        (o.waybillNumber ?? "").toLowerCase().includes(s) ||
+        o.recipientName.toLowerCase().includes(s) ||
+        o.recipientPhone.includes(s)
+      );
+    }
+    return true;
+  });
+
+  const bulkSlipsHref = (() => {
     const qs = new URLSearchParams();
     if (selectedIds.length > 0) {
       qs.set("ids", selectedIds.join(","));
@@ -151,18 +183,8 @@ export default function OrdersManagerClient({
       if (q.trim()) qs.set("q", q.trim());
     }
     const str = qs.toString();
-    return `/api/admin/orders/courier-export${str ? `?${str}` : ""}`;
+    return `/admin/orders/slips${str ? `?${str}` : ""}`;
   })();
-
-  return (
-        o.orderNumber.toLowerCase().includes(s) ||
-        (o.waybillNumber ?? "").toLowerCase().includes(s) ||
-        o.recipientName.toLowerCase().includes(s) ||
-        o.recipientPhone.includes(s)
-      );
-    }
-    return true;
-  });
 
   const courierExportHref = (() => {
     const qs = new URLSearchParams();
@@ -227,6 +249,16 @@ export default function OrdersManagerClient({
             <Plus className="w-4 h-4" aria-hidden="true" />
             <span>+ إضافة طلب جديد (ماسنجر / يدوي)</span>
           </button>
+          <Link
+            href={bulkSlipsHref}
+            target="_blank"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800 text-white text-sm font-bold hover:bg-[#B86B77] transition-colors"
+          >
+            <Printer className="w-4 h-4" aria-hidden="true" />
+            <span>
+              طباعة بوالص الشحن ({selectedIds.length > 0 ? `المحدد: ${selectedIds.length}` : "المؤكد"})
+            </span>
+          </Link>
           <a
             href={courierExportHref}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-700 text-white text-sm font-bold hover:bg-emerald-800 transition-colors"
@@ -274,6 +306,7 @@ export default function OrdersManagerClient({
                 <th className="py-3 px-3 text-start font-bold">الحالة</th>
                 <th className="py-3 px-3 text-start font-bold">المحصّل / الشحن</th>
                 <th className="py-3 px-3 text-center font-bold">سجل سداد</th>
+                <th className="py-3 px-3 text-center font-bold">بوليصة</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -327,6 +360,19 @@ export default function OrdersManagerClient({
                     ) : (
                       <span className="text-xs text-slate-400">غير مسوى</span>
                     )}
+                  </td>
+                  <td
+                    className="py-3 px-3 text-center"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <Link
+                      href={`/admin/orders/${o.id}/slip`}
+                      target="_blank"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#E6F4F1] text-[#0F5146] border border-[#B2DFD5] text-xs font-bold whitespace-nowrap hover:bg-[#0F5146] hover:text-white transition-colors"
+                    >
+                      <Printer className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>طباعة بوليصة شحن</span>
+                    </Link>
                   </td>
                 </tr>
               ))}
@@ -748,15 +794,25 @@ export default function OrdersManagerClient({
             {/* Fixed Footer */}
             <div
               data-testid="order-drawer-footer"
-              className="shrink-0 border-t border-slate-200 bg-white p-4 flex items-center justify-between gap-3"
+              className="shrink-0 border-t border-slate-200 bg-white p-4 flex flex-wrap items-center justify-between gap-3"
             >
-              <button
-                type="button"
-                onClick={() => setActiveOrder(null)}
-                className="px-5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold text-slate-800 hover:bg-slate-50 transition-colors"
-              >
-                إلغاء
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setActiveOrder(null)}
+                  className="px-5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold text-slate-800 hover:bg-slate-50 transition-colors"
+                >
+                  إلغاء
+                </button>
+                <Link
+                  href={`/admin/orders/${activeOrder.id}/slip`}
+                  target="_blank"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-[#B2DFD5] bg-[#E6F4F1] text-[#0F5146] text-sm font-bold hover:bg-[#0F5146] hover:text-white transition-colors"
+                >
+                  <Printer className="w-4 h-4" aria-hidden="true" />
+                  <span>طباعة بوليصة شحن</span>
+                </Link>
+              </div>
               <button
                 type="button"
                 disabled={saving}
@@ -779,6 +835,7 @@ export default function OrdersManagerClient({
         customers={customers}
         onCreated={(newOrder, decremented) => {
           setOrders((prev) => [{ ...newOrder, createdAt: newOrder.createdAt }, ...prev]);
+          window.dispatchEvent(new CustomEvent("bigstore:orders-updated"));
           if (decremented.length > 0) {
             const decMap = new Map<string, number>();
             for (const d of decremented) decMap.set(d.variantId, (decMap.get(d.variantId) ?? 0) + d.qty);

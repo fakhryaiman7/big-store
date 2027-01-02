@@ -460,6 +460,7 @@ export default function CmsEditorClient({ initial }: { initial: AllSiteSettings 
           <>
             {field("inv-name", "اسم العميل / المتجر في رأس فاتورة السداد", settings.invoice.clientDisplayName, (v) => setSettings((s) => ({ ...s, invoice: { ...s.invoice, clientDisplayName: v } })))}
             {field("inv-pay", "طريقة السداد الافتراضية", settings.invoice.paymentMethodLabel, (v) => setSettings((s) => ({ ...s, invoice: { ...s.invoice, paymentMethodLabel: v } })))}
+            {field("inv-sender-phone", "رقم تليفون الراسل على بوليصة الشحن (للبوالص فقط — لا يظهر بالموقع)", settings.invoice.senderPhone, (v) => setSettings((s) => ({ ...s, invoice: { ...s.invoice, senderPhone: v } })), false, "ltr")}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {field("inv-from", "سداد من (افتراضي)", settings.invoice.defaultPaidFrom, (v) => setSettings((s) => ({ ...s, invoice: { ...s.invoice, defaultPaidFrom: v } })))}
               {field("inv-to", "سداد إلى (افتراضي)", settings.invoice.defaultPaidTo, (v) => setSettings((s) => ({ ...s, invoice: { ...s.invoice, defaultPaidTo: v } })))}

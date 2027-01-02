@@ -4,7 +4,12 @@ import type { ReturningCustomerHint } from "@/components/admin/ManualOrderDrawer
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminOrdersPage() {
+export default async function AdminOrdersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ open?: string }>;
+}) {
+  const { open } = await searchParams;
   const [orders, products, governorates, users] = await Promise.all([
     prisma.order.findMany({
       include: {
@@ -102,6 +107,7 @@ export default async function AdminOrdersPage() {
       }))}
       governorates={governorates}
       customers={Array.from(customerMap.values())}
+      initialOpenOrderId={open ?? null}
     />
   );
 }
