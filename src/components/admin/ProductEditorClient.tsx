@@ -38,16 +38,28 @@ interface SizeCardState {
 }
 
 const QUICK_COLOR_PRESETS: Array<{ ar: string; en: string; hex: string }> = [
-  { ar: "أسود", en: "Black", hex: "#111111" },
+  // Core requested colors
   { ar: "أبيض", en: "White", hex: "#FFFFFF" },
-  { ar: "أوف وايت", en: "Off-White", hex: "#F5F2EB" },
+  { ar: "أسود", en: "Black", hex: "#111111" },
+  { ar: "رصاصي", en: "Light Gray", hex: "#A3A8B0" },
+  { ar: "رمادي", en: "Gray", hex: "#6B7280" },
+  { ar: "بترولي", en: "Petrol", hex: "#145369" },
+  { ar: "جينز", en: "Denim", hex: "#4A6B8A" },
   { ar: "كحلي", en: "Navy", hex: "#1B2A4A" },
-  { ar: "رمادي", en: "Gray", hex: "#7A7F87" },
+  { ar: "بني غامق", en: "Dark Brown", hex: "#4A2C1A" },
+  { ar: "كاكاو", en: "Cocoa", hex: "#7B5544" },
+  { ar: "حديدي", en: "Iron Gray", hex: "#3F444B" },
   { ar: "بيج", en: "Beige", hex: "#D6C3A5" },
-  { ar: "نبيتي", en: "Burgundy", hex: "#6E1D2A" },
+  { ar: "كاكي", en: "Khaki", hex: "#9C8B63" },
+  { ar: "كموني", en: "Mustard", hex: "#B88A2E" },
+  // 7 practical extra colors
+  { ar: "أوف وايت", en: "Off-White", hex: "#F5F2EB" },
   { ar: "زيتي", en: "Olive", hex: "#4B5B3B" },
-  { ar: "بني", en: "Brown", hex: "#5C3A21" },
+  { ar: "نبيتي", en: "Burgundy", hex: "#6E1D2A" },
   { ar: "كشمير", en: "Cashmere", hex: "#C98A8B" },
+  { ar: "موف", en: "Mauve", hex: "#8E6B8A" },
+  { ar: "سماوي", en: "Sky Blue", hex: "#7BB3D4" },
+  { ar: "أحمر", en: "Red", hex: "#B91C1C" },
 ];
 
 let uidCounter = 1;
