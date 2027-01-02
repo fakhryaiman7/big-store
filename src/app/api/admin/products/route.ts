@@ -113,6 +113,19 @@ export async function POST(req: Request) {
   const existing = await prisma.product.findUnique({ where: { slug: baseSlug } });
   const slug = existing ? `${baseSlug}-${Date.now().toString().slice(-4)}` : baseSlug;
 
+  // Validate no duplicate (size, colorNameAr) pair
+  const seenPairs = new Set<string>();
+  for (const v of d.variants) {
+    const key = `${v.size.trim().toLowerCase()}::${v.colorNameAr.trim().toLowerCase()}`;
+    if (seenPairs.has(key)) {
+      return NextResponse.json(
+        { error: `لا يمكن تكرار نفس اللون (${v.colorNameAr}) داخل نفس المقاس (${v.size})` },
+        { status: 400 }
+      );
+    }
+    seenPairs.add(key);
+  }
+
   const hasPrimary = d.images.some((i) => i.isPrimary);
 
   try {

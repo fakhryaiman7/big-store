@@ -103,6 +103,20 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   }
   const d = parsed.data;
 
+  if (d.variants) {
+    const seenPairs = new Set<string>();
+    for (const v of d.variants) {
+      const key = `${v.size.trim().toLowerCase()}::${v.colorNameAr.trim().toLowerCase()}`;
+      if (seenPairs.has(key)) {
+        return NextResponse.json(
+          { error: `لا يمكن تكرار نفس اللون (${v.colorNameAr}) داخل نفس المقاس (${v.size})` },
+          { status: 400 }
+        );
+      }
+      seenPairs.add(key);
+    }
+  }
+
   try {
     const product = await prisma.$transaction(async (tx) => {
       if (d.images) {
@@ -123,10 +137,61 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       }
 
       if (d.variants) {
-        await tx.productVariant.deleteMany({ where: { productId: id } });
-        if (d.variants.length > 0) {
-          await tx.productVariant.createMany({
-            data: d.variants.map((v) => ({
+        const existingVariants = await tx.productVariant.findMany({
+          where: { productId: id },
+          select: { id: true, sku: true },
+        });
+        const existingIdSet = new Set(existingVariants.map((ev) => ev.id));
+        const incomingExistingIds = d.variants
+          .map((v) => v.id)
+          .filter((vid): vid is string => Boolean(vid && existingIdSet.has(vid)));
+
+        // Delete ONLY variants removed from the product (preserves OrderItem.variantId links on kept variants)
+        await tx.productVariant.deleteMany({
+          where: {
+            productId: id,
+            ...(incomingExistingIds.length > 0 ? { id: { notIn: incomingExistingIds } } : {}),
+          },
+        });
+
+        // Temporarily rename SKUs for existing variants being updated to avoid transient unique collisions
+        const existingToUpdate = d.variants.filter(
+          (v): v is typeof v & { id: string } => Boolean(v.id && existingIdSet.has(v.id))
+        );
+        const skuMap = new Map(existingVariants.map((ev) => [ev.id, ev.sku]));
+        const stamp = Date.now().toString(36);
+        for (let i = 0; i < existingToUpdate.length; i++) {
+          const v = existingToUpdate[i];
+          if (skuMap.get(v.id) !== v.sku) {
+            await tx.productVariant.update({
+              where: { id: v.id },
+              data: { sku: `__tmp_${stamp}_${i}_${v.id.slice(-6)}` },
+            });
+          }
+        }
+
+        // Update existing variants in-place
+        for (const v of existingToUpdate) {
+          await tx.productVariant.update({
+            where: { id: v.id },
+            data: {
+              sku: v.sku,
+              size: v.size,
+              colorNameAr: v.colorNameAr,
+              colorNameEn: v.colorNameEn || v.colorNameAr,
+              colorHex: v.colorHex || "#18181B",
+              stock: v.stock,
+              priceMinor: v.priceMinor ?? null,
+              costPriceMinor: v.costPriceMinor ?? null,
+            },
+          });
+        }
+
+        // Create newly added variants
+        const newVariants = d.variants.filter((v) => !v.id || !existingIdSet.has(v.id));
+        for (const v of newVariants) {
+          await tx.productVariant.create({
+            data: {
               productId: id,
               sku: v.sku,
               size: v.size,
@@ -136,7 +201,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
               stock: v.stock,
               priceMinor: v.priceMinor ?? null,
               costPriceMinor: v.costPriceMinor ?? null,
-            })),
+            },
           });
         }
       }

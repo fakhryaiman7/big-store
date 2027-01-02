@@ -52,6 +52,7 @@ export default async function EditProductPage({
         isActive: product.isActive,
         images: product.images.map((i) => ({ url: i.url, altAr: i.altAr, altEn: i.altEn, isPrimary: i.isPrimary })),
         variants: product.variants.map((v) => ({
+          id: v.id,
           sku: v.sku,
           size: v.size,
           colorNameAr: v.colorNameAr,

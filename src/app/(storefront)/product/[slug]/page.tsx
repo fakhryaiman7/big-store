@@ -15,12 +15,18 @@ export default async function ProductDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
+  let decodedSlug = slug;
+  try {
+    decodedSlug = decodeURIComponent(slug);
+  } catch {
+    decodedSlug = slug;
+  }
   const [locale, settings, session, product] = await Promise.all([
     getLocale(),
     getSiteSettings(),
     getCurrentSession(),
     prisma.product.findUnique({
-      where: { slug, isActive: true },
+      where: { slug: decodedSlug, isActive: true },
       select: {
         ...PUBLIC_PRODUCT_SELECT,
         category: { select: { slug: true, nameAr: true, nameEn: true } },
