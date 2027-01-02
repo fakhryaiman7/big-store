@@ -30,7 +30,7 @@ export default async function AdminOrdersPage({
         images: { orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }], take: 1, select: { url: true } },
         variants: {
           orderBy: { sku: "asc" },
-          select: { id: true, sku: true, size: true, colorNameAr: true, stock: true, costPriceMinor: true },
+          select: { id: true, sku: true, size: true, colorNameAr: true, stock: true, priceMinor: true, costPriceMinor: true },
         },
         packTiers: {
           where: { isActive: true },

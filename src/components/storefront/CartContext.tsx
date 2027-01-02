@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, useCallback, useMemo } from "react";
-import { calculateProductPackTotal, type PackTierInput } from "@/lib/pricing";
+import { calculateProductLinesTotal, type PackTierInput } from "@/lib/pricing";
 import { trackMetaEvent } from "@/lib/meta-pixel";
 
 export interface CartItem {
@@ -16,6 +16,7 @@ export interface CartItem {
   colorNameEn: string;
   imageUrl: string;
   unitPriceMinor: number;
+  basePriceMinor?: number;
   compareAtPriceMinor: number | null;
   quantity: number;
   maxStock: number;
@@ -113,7 +114,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const totals = useMemo(() => {
-    const byProd = new Map<string, { unit: number; qty: number; tiers: PackTierInput[] }>();
+    const byProd = new Map<
+      string,
+      {
+        basePriceMinor: number;
+        lines: Array<{ unitPriceMinor: number; quantity: number }>;
+        tiers: PackTierInput[];
+      }
+    >();
     let totalCount = 0;
     let regularTotalMinor = 0;
 
@@ -122,11 +130,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       regularTotalMinor += item.unitPriceMinor * item.quantity;
       const entry = byProd.get(item.productId);
       if (entry) {
-        entry.qty += item.quantity;
+        entry.lines.push({ unitPriceMinor: item.unitPriceMinor, quantity: item.quantity });
       } else {
         byProd.set(item.productId, {
-          unit: item.unitPriceMinor,
-          qty: item.quantity,
+          basePriceMinor: item.basePriceMinor ?? item.unitPriceMinor,
+          lines: [{ unitPriceMinor: item.unitPriceMinor, quantity: item.quantity }],
           tiers: item.packTiers ?? [],
         });
       }
@@ -134,7 +142,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
     let subtotalMinor = 0;
     for (const entry of byProd.values()) {
-      subtotalMinor += calculateProductPackTotal(entry.unit, entry.qty, entry.tiers).totalMinor;
+      subtotalMinor += calculateProductLinesTotal(
+        entry.basePriceMinor,
+        entry.lines,
+        entry.tiers
+      ).totalMinor;
     }
 
     return {

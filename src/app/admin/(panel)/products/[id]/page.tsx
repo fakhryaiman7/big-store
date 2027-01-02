@@ -58,6 +58,7 @@ export default async function EditProductPage({
           colorNameEn: v.colorNameEn,
           colorHex: v.colorHex,
           stock: v.stock,
+          priceEgp: v.priceMinor !== null ? String(v.priceMinor / 100) : "",
           costPriceEgp: v.costPriceMinor !== null ? String(v.costPriceMinor / 100) : "",
         })),
         packTiers: product.packTiers.map((t) => ({

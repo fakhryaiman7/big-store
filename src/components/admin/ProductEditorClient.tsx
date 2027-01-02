@@ -24,7 +24,7 @@ interface ProductEditorData {
   isOnOffer: boolean;
   isActive: boolean;
   images: Array<{ url: string; altAr: string; altEn: string; isPrimary: boolean }>;
-  variants: Array<{ sku: string; size: string; colorNameAr: string; colorNameEn: string; colorHex: string; stock: number; costPriceEgp?: string }>;
+  variants: Array<{ sku: string; size: string; colorNameAr: string; colorNameEn: string; colorHex: string; stock: number; priceEgp?: string; costPriceEgp?: string }>;
   packTiers: Array<{ minQuantity: number; packPriceEgp: string; labelAr: string; labelEn: string }>;
   sizeGuideRows?: Array<{ size: string; weightAr: string; weightEn: string }>;
 }
@@ -58,7 +58,7 @@ export default function ProductEditorClient({
   const [newImgUrl, setNewImgUrl] = useState("");
   const [variants, setVariants] = useState(
     initial?.variants ?? [
-      { sku: `BS-${Date.now().toString().slice(-4)}-L`, size: "L", colorNameAr: "أسود", colorNameEn: "Black", colorHex: "#18181B", stock: 15, costPriceEgp: "" },
+      { sku: `BS-${Date.now().toString().slice(-4)}-L`, size: "L", colorNameAr: "أسود", colorNameEn: "Black", colorHex: "#18181B", stock: 15, priceEgp: "", costPriceEgp: "" },
     ]
   );
   const [packTiers, setPackTiers] = useState(initial?.packTiers ?? []);
@@ -115,6 +115,10 @@ export default function ProductEditorClient({
           colorNameEn: v.colorNameEn || v.colorNameAr,
           colorHex: v.colorHex,
           stock: Number(v.stock),
+          priceMinor:
+            v.priceEgp !== undefined && v.priceEgp.trim() !== ""
+              ? Math.max(100, Math.round(Number(v.priceEgp) * 100))
+              : null,
           costPriceMinor:
             v.costPriceEgp !== undefined && v.costPriceEgp.trim() !== ""
               ? Math.max(0, Math.round(Number(v.costPriceEgp) * 100))
@@ -388,7 +392,7 @@ export default function ProductEditorClient({
             onClick={() =>
               setVariants((prev) => [
                 ...prev,
-                { sku: `BS-${Date.now().toString().slice(-5)}-${prev.length + 1}`, size: "XL", colorNameAr: "أسود", colorNameEn: "Black", colorHex: "#18181B", stock: 10, costPriceEgp: "" },
+                { sku: `BS-${Date.now().toString().slice(-5)}-${prev.length + 1}`, size: "XL", colorNameAr: "أسود", colorNameEn: "Black", colorHex: "#18181B", stock: 10, priceEgp: "", costPriceEgp: "" },
               ])
             }
             className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-100 text-xs font-bold hover:bg-slate-200"
@@ -399,22 +403,26 @@ export default function ProductEditorClient({
 
         <div className="space-y-2">
           {variants.map((v, idx) => {
+            const hasPriceOverride = v.priceEgp !== undefined && v.priceEgp.trim() !== "";
+            const effectiveSellMinor = hasPriceOverride
+              ? Math.max(0, Math.round(Number(v.priceEgp) * 100))
+              : priceMinorPreview;
             const hasOverride = v.costPriceEgp !== undefined && v.costPriceEgp.trim() !== "";
             const effectiveCostMinor = hasOverride
               ? Math.max(0, Math.round(Number(v.costPriceEgp) * 100))
               : costMinorPreview;
-            const rowProfitMinor = priceMinorPreview - effectiveCostMinor;
-            const isRowLoss = effectiveCostMinor > 0 && priceMinorPreview <= effectiveCostMinor;
+            const rowProfitMinor = effectiveSellMinor - effectiveCostMinor;
+            const isRowLoss = effectiveCostMinor > 0 && effectiveSellMinor <= effectiveCostMinor;
             const isPresetSize = (OFFICIAL_SIZE_PRESETS as readonly string[]).includes(v.size);
 
             return (
               <div key={idx} className="bg-slate-50 p-3 rounded-xl space-y-2">
                 <div className="grid grid-cols-2 sm:grid-cols-12 gap-2 items-end">
-                  <div className="sm:col-span-2">
+                  <div className="sm:col-span-3">
                     <label className="block text-[11px] font-bold mb-1">SKU</label>
                     <input required value={v.sku} onChange={(e) => setVariants((p) => p.map((x, i) => i === idx ? { ...x, sku: e.target.value } : x))} className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-mono" />
                   </div>
-                  <div className="sm:col-span-2">
+                  <div className="sm:col-span-3">
                     <label className="block text-[11px] font-bold mb-1">المقاس</label>
                     <select
                       aria-label={`اختر المقاس للصف ${idx + 1}`}
@@ -447,7 +455,7 @@ export default function ProductEditorClient({
                       />
                     )}
                   </div>
-                  <div className="sm:col-span-2">
+                  <div className="sm:col-span-3">
                     <label className="block text-[11px] font-bold mb-1">اللون (عربي)</label>
                     <input required value={v.colorNameAr} onChange={(e) => setVariants((p) => p.map((x, i) => i === idx ? { ...x, colorNameAr: e.target.value } : x))} className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm" />
                   </div>
@@ -455,11 +463,25 @@ export default function ProductEditorClient({
                     <label className="block text-[11px] font-bold mb-1">Hex</label>
                     <input type="color" value={v.colorHex} onChange={(e) => setVariants((p) => p.map((x, i) => i === idx ? { ...x, colorHex: e.target.value } : x))} className="w-full h-9 rounded-lg border border-slate-300 cursor-pointer" />
                   </div>
-                  <div className="sm:col-span-1">
+                  <div className="sm:col-span-2">
                     <label className="block text-[11px] font-bold mb-1">الكمية</label>
                     <input type="number" min={0} required value={v.stock} onChange={(e) => setVariants((p) => p.map((x, i) => i === idx ? { ...x, stock: Number(e.target.value) } : x))} className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm tabular-nums" />
                   </div>
-                  <div className="sm:col-span-3">
+
+                  <div className="sm:col-span-5">
+                    <label className="block text-[11px] font-bold mb-1">سعر البيع للمقاس (ج.م)</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min={1}
+                      value={v.priceEgp ?? ""}
+                      onChange={(e) => setVariants((p) => p.map((x, i) => i === idx ? { ...x, priceEgp: e.target.value } : x))}
+                      placeholder={`افتراضي: ${Number(priceEgp || 0)}`}
+                      aria-label={`سعر البيع للمقاس ${v.size}`}
+                      className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm tabular-nums"
+                    />
+                  </div>
+                  <div className="sm:col-span-5">
                     <label className="block text-[11px] font-bold mb-1">سعر الشراء للمقاس (ج.م)</label>
                     <input
                       type="number"
@@ -472,15 +494,18 @@ export default function ProductEditorClient({
                       className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm tabular-nums"
                     />
                   </div>
-                  <button type="button" onClick={() => setVariants((p) => p.filter((_, i) => i !== idx))} aria-label="حذف" className="p-2 text-rose-600 justify-self-center sm:col-span-1">
+                  <button type="button" onClick={() => setVariants((p) => p.filter((_, i) => i !== idx))} aria-label="حذف" className="p-2 text-rose-600 justify-self-center sm:col-span-2">
                     <Trash2 className="w-4 h-4" aria-hidden="true" />
                   </button>
                 </div>
 
-                {priceMinorPreview > 0 && (
+                {effectiveSellMinor > 0 && (
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums px-1">
                     <span className="text-slate-500">
-                      {hasOverride ? "تكلفة مخصصة لهذا المقاس" : "يستخدم سعر التكلفة الافتراضي للمنتج"}
+                      {[
+                        hasPriceOverride ? "سعر بيع مخصص" : "سعر بيع افتراضي",
+                        hasOverride ? "تكلفة مخصصة" : "تكلفة افتراضية",
+                      ].join(" · ")}
                     </span>
                     <span
                       className={`px-2.5 py-0.5 rounded-full font-bold border ${

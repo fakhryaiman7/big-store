@@ -16,7 +16,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { calcDiscountPercent, formatEgp, formatSizeLabel, sanitizeSafeHref, type Locale } from "@/lib/format";
-import { calculateProductPackTotal, type PackTierInput } from "@/lib/pricing";
+import { calculateProductLinesTotal, type PackTierInput } from "@/lib/pricing";
 import { trackMetaEvent } from "@/lib/meta-pixel";
 import { UI_DICT } from "@/lib/dict";
 import { useCart } from "./CartContext";
@@ -43,6 +43,7 @@ interface ProductDetailProps {
       colorNameEn: string;
       colorHex: string;
       stock: number;
+      priceMinor?: number | null;
     }>;
     packTiers: Array<{
       id: string;
@@ -120,11 +121,28 @@ export default function ProductDetailClient({
   );
 
   const effectiveQuantity = isMultiPackMode && activePackTier ? activePackTier.minQuantity : quantity;
+  const activeUnitPriceMinor = activeVariant?.priceMinor ?? product.priceMinor;
 
   const packCalc = useMemo(() => {
     const tiers: PackTierInput[] = product.packTiers;
-    return calculateProductPackTotal(product.priceMinor, effectiveQuantity, tiers);
-  }, [product.priceMinor, effectiveQuantity, product.packTiers]);
+    if (isMultiPackMode && packSelections.length > 0) {
+      const lines = packSelections.map((row) => {
+        const matched = product.variants.find(
+          (v) => v.colorNameAr === row.colorNameAr && v.size === row.size
+        );
+        return {
+          unitPriceMinor: matched?.priceMinor ?? product.priceMinor,
+          quantity: 1,
+        };
+      });
+      return calculateProductLinesTotal(product.priceMinor, lines, tiers);
+    }
+    return calculateProductLinesTotal(
+      product.priceMinor,
+      [{ unitPriceMinor: activeUnitPriceMinor, quantity: effectiveQuantity }],
+      tiers
+    );
+  }, [product.priceMinor, product.variants, product.packTiers, isMultiPackMode, packSelections, activeUnitPriceMinor, effectiveQuantity]);
 
   const packStockError = useMemo(() => {
     if (!isMultiPackMode || !activePackTier) return "";
@@ -161,7 +179,7 @@ export default function ProductDetailClient({
     return "";
   }, [isMultiPackMode, activePackTier, packSelections, product.variants, locale]);
 
-  const discount = calcDiscountPercent(product.priceMinor, product.compareAtPriceMinor);
+  const discount = calcDiscountPercent(activeUnitPriceMinor, product.compareAtPriceMinor);
   const title = locale === "ar" ? product.titleAr : product.titleEn;
   const description = locale === "ar" ? product.descriptionAr : product.descriptionEn;
   const fabricCare = locale === "ar" ? product.fabricCareAr : product.fabricCareEn;
@@ -293,7 +311,8 @@ export default function ProductDetailClient({
           colorNameAr: variant.colorNameAr,
           colorNameEn: variant.colorNameEn,
           imageUrl: images[0].url,
-          unitPriceMinor: product.priceMinor,
+          unitPriceMinor: variant.priceMinor ?? product.priceMinor,
+          basePriceMinor: product.priceMinor,
           compareAtPriceMinor: product.compareAtPriceMinor,
           quantity: count,
           maxStock: variant.stock,
@@ -318,7 +337,8 @@ export default function ProductDetailClient({
       colorNameAr: activeVariant?.colorNameAr ?? "أساسي",
       colorNameEn: activeVariant?.colorNameEn ?? "Default",
       imageUrl: images[0].url,
-      unitPriceMinor: product.priceMinor,
+      unitPriceMinor: activeUnitPriceMinor,
+      basePriceMinor: product.priceMinor,
       compareAtPriceMinor: product.compareAtPriceMinor,
       quantity,
       maxStock: activeVariant?.stock ?? 50,
@@ -390,16 +410,16 @@ export default function ProductDetailClient({
           </div>
 
           <div className="flex items-baseline gap-3 tabular-nums">
-            <span className="text-3xl font-extrabold text-[#1C1917]">
-              {formatEgp(product.priceMinor, locale)}
+            <span className="text-3xl font-extrabold text-[#1C1917]" data-testid="product-active-price">
+              {formatEgp(activeUnitPriceMinor, locale)}
             </span>
-            {product.compareAtPriceMinor && product.compareAtPriceMinor > product.priceMinor && (
+            {product.compareAtPriceMinor && product.compareAtPriceMinor > activeUnitPriceMinor && (
               <>
                 <span className="text-lg text-[#6B6560] line-through">
                   {formatEgp(product.compareAtPriceMinor, locale)}
                 </span>
                 <span className="px-2.5 py-0.5 rounded-full bg-[#FDF4F1] text-[#DC2626] text-xs font-bold">
-                  {t.saveLabel} {formatEgp(product.compareAtPriceMinor - product.priceMinor, locale)}
+                  {t.saveLabel} {formatEgp(product.compareAtPriceMinor - activeUnitPriceMinor, locale)}
                 </span>
               </>
             )}

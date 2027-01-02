@@ -182,6 +182,7 @@ model ProductVariant {
   colorNameEn String
   colorHex       String @default("#1C1917")
   stock          Int    @default(0)
+  priceMinor     Int?
   costPriceMinor Int?
 
   product    Product     @relation(fields: [productId], references: [id], onDelete: Cascade)

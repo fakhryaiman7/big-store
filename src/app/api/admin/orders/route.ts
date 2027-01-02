@@ -5,7 +5,7 @@ import { requireAdminApi } from "@/lib/auth";
 import {
   calculateCodInsuranceFeeMinor,
   calculateCouponDiscount,
-  calculateProductPackTotal,
+  calculateProductLinesTotal,
 } from "@/lib/pricing";
 import { getSiteSettings } from "@/lib/cms";
 import type { OrderSource, Prisma, ShipmentStatus } from "@prisma/client";
@@ -165,6 +165,7 @@ export async function POST(req: Request) {
             }
           }
 
+          const unitPriceMinor = chosenVariant?.priceMinor ?? prod.priceMinor;
           preparedLines.push({
             productId: prod.id,
             variantId: chosenVariant?.id ?? null,
@@ -173,32 +174,35 @@ export async function POST(req: Request) {
             size: chosenVariant?.size ?? "ONE_SIZE",
             colorNameAr: chosenVariant?.colorNameAr ?? "أساسي",
             quantity: reqItem.quantity,
-            unitPriceMinor: prod.priceMinor,
+            unitPriceMinor,
             unitCostMinor: chosenVariant?.costPriceMinor ?? prod.costPriceMinor ?? 0,
-            lineTotalMinor: prod.priceMinor * reqItem.quantity,
+            lineTotalMinor: unitPriceMinor * reqItem.quantity,
             imageUrl: prod.images[0]?.url ?? null,
           });
         }
 
-        // Apply multi-pack bundle tiers cleanly per product
+        // Apply multi-pack bundle tiers cleanly per product (adding per-variant price deltas)
         let subtotalMinor = 0;
         for (const [productId, totalQty] of qtyByProduct.entries()) {
           const prod = prodMap.get(productId)!;
-          const packCalc = calculateProductPackTotal(prod.priceMinor, totalQty, prod.packTiers);
+          const linesForProd = preparedLines.filter((l) => l.productId === productId);
+          const packCalc = calculateProductLinesTotal(
+            prod.priceMinor,
+            linesForProd.map((l) => ({ unitPriceMinor: l.unitPriceMinor, quantity: l.quantity })),
+            prod.packTiers
+          );
           subtotalMinor += packCalc.totalMinor;
 
-          const linesForProd = preparedLines.filter((l) => l.productId === productId);
           if (packCalc.savingsMinor > 0 && linesForProd.length > 0) {
-            let remaining = packCalc.totalMinor;
+            let remainingSavings = packCalc.savingsMinor;
             for (let i = 0; i < linesForProd.length; i++) {
               const l = linesForProd[i];
-              if (i === linesForProd.length - 1) {
-                l.lineTotalMinor = remaining;
-              } else {
-                const share = Math.round((packCalc.totalMinor * l.quantity) / totalQty);
-                l.lineTotalMinor = share;
-                remaining -= share;
-              }
+              const shareSavings =
+                i === linesForProd.length - 1
+                  ? remainingSavings
+                  : Math.round((packCalc.savingsMinor * l.quantity) / totalQty);
+              remainingSavings -= shareSavings;
+              l.lineTotalMinor = Math.max(0, l.lineTotalMinor - shareSavings);
               l.unitPriceMinor = Math.round(l.lineTotalMinor / l.quantity);
             }
           }

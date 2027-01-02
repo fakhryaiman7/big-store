@@ -56,6 +56,35 @@ export function calculateProductPackTotal(
   };
 }
 
+export function calculateProductLinesTotal(
+  basePriceMinor: number,
+  lines: Array<{ unitPriceMinor: number; quantity: number }>,
+  packTiers: PackTierInput[]
+): { totalMinor: number; regularTotalMinor: number; savingsMinor: number } {
+  let totalQty = 0;
+  let regularTotalMinor = 0;
+  let deltaMinor = 0;
+
+  for (const line of lines) {
+    if (!Number.isInteger(line.quantity) || line.quantity <= 0) continue;
+    totalQty += line.quantity;
+    regularTotalMinor += line.unitPriceMinor * line.quantity;
+    deltaMinor += (line.unitPriceMinor - basePriceMinor) * line.quantity;
+  }
+
+  if (totalQty <= 0) {
+    return { totalMinor: 0, regularTotalMinor: 0, savingsMinor: 0 };
+  }
+
+  const basePack = calculateProductPackTotal(basePriceMinor, totalQty, packTiers);
+  const totalMinor = Math.max(0, basePack.totalMinor + deltaMinor);
+  return {
+    totalMinor,
+    regularTotalMinor,
+    savingsMinor: Math.max(0, regularTotalMinor - totalMinor),
+  };
+}
+
 export interface CouponForCalc {
   discountType: DiscountType;
   discountValue: number;

@@ -9,7 +9,7 @@ import {
   SHIPMENT_STATUS_LABELS_AR,
   SHIPPING_PAYER_LABELS_AR,
 } from "@/lib/format";
-import { calculateProductPackTotal, type PackTierInput } from "@/lib/pricing";
+import { calculateProductLinesTotal, type PackTierInput } from "@/lib/pricing";
 
 export interface ManualOrderProduct {
   id: string;
@@ -23,6 +23,7 @@ export interface ManualOrderProduct {
     size: string;
     colorNameAr: string;
     stock: number;
+    priceMinor?: number | null;
     costPriceMinor?: number | null;
   }>;
   packTiers: Array<{
@@ -175,20 +176,26 @@ export default function ManualOrderDrawer({
   }
 
   const pricing = useMemo(() => {
-    const qtyByProd = new Map<string, number>();
+    const linesByProd = new Map<string, Array<{ unitPriceMinor: number; quantity: number }>>();
     let cogsMinor = 0;
 
     for (const line of lines) {
       const prod = products.find((p) => p.id === line.productId);
       if (!prod) continue;
       const variant = prod.variants.find((v) => v.id === line.variantId);
-      qtyByProd.set(prod.id, (qtyByProd.get(prod.id) ?? 0) + line.quantity);
+      const unitPriceMinor = variant?.priceMinor ?? prod.priceMinor;
+      const list = linesByProd.get(prod.id);
+      if (list) {
+        list.push({ unitPriceMinor, quantity: line.quantity });
+      } else {
+        linesByProd.set(prod.id, [{ unitPriceMinor, quantity: line.quantity }]);
+      }
       cogsMinor += (variant?.costPriceMinor ?? prod.costPriceMinor) * line.quantity;
     }
 
     let subtotalMinor = 0;
     let savingsMinor = 0;
-    for (const [productId, totalQty] of qtyByProd.entries()) {
+    for (const [productId, prodLines] of linesByProd.entries()) {
       const prod = products.find((p) => p.id === productId);
       if (!prod) continue;
       const tiers: PackTierInput[] = prod.packTiers.map((t) => ({
@@ -198,7 +205,7 @@ export default function ManualOrderDrawer({
         labelEn: t.labelAr,
         isActive: t.isActive,
       }));
-      const calc = calculateProductPackTotal(prod.priceMinor, totalQty, tiers);
+      const calc = calculateProductLinesTotal(prod.priceMinor, prodLines, tiers);
       subtotalMinor += calc.totalMinor;
       savingsMinor += calc.savingsMinor;
     }

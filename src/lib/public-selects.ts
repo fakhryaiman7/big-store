@@ -22,6 +22,7 @@ export const PUBLIC_VARIANT_SELECT = {
   colorNameEn: true,
   colorHex: true,
   stock: true,
+  priceMinor: true,
 } as const;
 
 export const PUBLIC_PRODUCT_SELECT = {
